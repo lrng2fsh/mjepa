@@ -159,6 +159,14 @@ def build_parser() -> argparse.ArgumentParser:
     rqueue.add_argument("--config", required=True)
     rqueue.add_argument("--dry-run", action="store_true")
 
+    decision = subparsers.add_parser("decision", help="optional local/mock decision adapter")
+    decision_sub = decision.add_subparsers(dest="decision_command", required=True)
+    dcheck = decision_sub.add_parser("check", help="validate decision policy/contract")
+    dcheck.add_argument("--config", required=True)
+    dcheck.add_argument("--provider", choices=("local", "jev"), default="local")
+    dcheck.add_argument("--mock", action="store_true")
+    dcheck.add_argument("--synthetic", action="store_true")
+
     api_parser = subparsers.add_parser("api", help="read-only localhost API checks")
     api_sub = api_parser.add_subparsers(dest="api_command", required=True)
     apicheck = api_sub.add_parser("check", help="validate API routes/contracts locally")
@@ -602,6 +610,22 @@ def _cmd_research_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_decision_check(args: argparse.Namespace) -> int:
+    from .decision.policy import decision_check
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        decision_check(
+            config,
+            provider=str(args.provider),
+            mock=bool(args.mock),
+            synthetic=synthetic,
+        )
+    )
+    return 0
+
+
 def _cmd_api_check(args: argparse.Namespace) -> int:
     from .api import api_check
 
@@ -726,6 +750,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
             return _cmd_registry_list(args)
+        if args.command == "decision" and args.decision_command == "check":
+            return _cmd_decision_check(args)
         if args.command == "api" and args.api_command == "check":
             return _cmd_api_check(args)
         if args.command == "studio" and args.studio_command == "report":

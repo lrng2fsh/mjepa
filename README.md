@@ -347,3 +347,29 @@ pytest -q
 
 Reports/manifests are written under ignored `artifacts/reports/`. The API and
 report never bypass rights, registry approvals, or sealed-holdout guards.
+
+## M11 — optional decision adapter (local + mock-only, no live calls)
+
+M11 adds `src/mjepa/decision/{base,local,jev,policy,evaluation}.py`:
+typed `DecisionRequest`/`DecisionResult` with field allowlist, forbidden
+raw/credential key rejection, byte/4096-token caps, state hash and result
+validation; deterministic local quality/uncertainty comparator; mock-only
+Jev adapter with fake transport, response validation, ≤2s timeout, ≤1 retry,
+budget guard, circuit breaker after repeated failures and local error
+provenance; hard-constraint filter independent of provider; optional
+product-of-experts prior with `lambda=0` default preserving local support;
+top-K recall helper. Live Jev calls are denied by default; only fake/mock
+transports are implemented and no API key/network/credential is used. CLI
+adds `decision check --provider local --synthetic` and
+`decision check --provider jev --mock`.
+
+```bash
+python -m mjepa.cli decision check --config configs/v1.json --provider local --synthetic
+python -m mjepa.cli decision check --config configs/v1.json --provider jev --mock
+pytest -q tests/unit/test_decision.py tests/integration/test_jev_mock.py
+pytest -q
+```
+
+G5 utility on authorized independent data remains unmeasured/blocked; provider
+confidence is never treated as a calibrated market probability and cannot
+override risk/forecast policy.
