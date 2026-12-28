@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m04-labels-baselines",
+  "branch": "feat/m05-tokenizers",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -101,7 +101,18 @@
         "tests/integration/test_baseline.py"
       ]
     },
-    "M05": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M05": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M05-GATE.md",
+        "src/mjepa/tokenizers",
+        "tests/unit/test_patches.py",
+        "tests/unit/test_codebook.py"
+      ]
+    },
     "M06": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M07": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M08": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},

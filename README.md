@@ -215,3 +215,29 @@ explicitly `INCONCLUSIVE` with `scientific_pass=false`; no synthetic result is
 presented as scientific validation. Fold `F` remains sealed and blocked.
 Real-data label/baseline/evaluation paths require written rights and are not
 authorized.
+
+## M05 — patch tokenizers and representation research
+
+M05 adds `src/mjepa/tokenizers/{patches,numeric,bins,codebook,pipeline}.py`:
+fixed 32-patch geometry (right, moneyness group, expiry group) over the
+`[2,16,8,16]` surface with 128 numeric + 128 mask features per patch; typed
+`TokenBatch` / `ContinuousTokenizer` with masked-zero values and strict shape
+validation; train-only human quantile bins T1 (5 quantiles, searchsorted-right
+ties, missing `-1`, diagnostics for frequencies/ties/coverage); and a
+deterministic train-only MiniBatchKMeans T2 codebook (`k=64`, fixed seed,
+balanced asset/session sampling, mask block weight 0.25, PAD=0/UNK=1,
+code IDs >= 2, distance OOD threshold at 99th percentile). Manifests record
+fit/train/feature/split hashes, usage, dead codes, entropy, distortion, mask
+coverage and OOD diagnostics. Local token ID exports and audits are under
+ignored `data/tokenizers/`; the exact numerical dataset remains unchanged.
+PAD/UNK/codebook fitting is confined to training split patches; token novelty
+is not alpha and no VQ-VAE/diffusion path is added.
+
+```bash
+python -m mjepa.cli tokenize fit --config configs/v1.json --fold D1 --synthetic --method kmeans
+python -m mjepa.cli tokenize audit --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_patches.py tests/unit/test_codebook.py
+pytest -q
+```
+
+Real-data tokenizer fit/audit paths require written rights and fail closed.

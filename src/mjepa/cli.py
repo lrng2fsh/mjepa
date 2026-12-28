@@ -123,6 +123,19 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--config", required=True)
     evaluate.add_argument("--fold", default="D1")
     evaluate.add_argument("--synthetic", action="store_true")
+
+    tokenize = subparsers.add_parser("tokenize", help="patch tokenizer fitting/audit")
+    tokenize_sub = tokenize.add_subparsers(dest="tokenize_command", required=True)
+    tfit = tokenize_sub.add_parser("fit", help="fit train-only tokenizer")
+    tfit.add_argument("--config", required=True)
+    tfit.add_argument("--fold", default="D1")
+    tfit.add_argument("--synthetic", action="store_true")
+    tfit.add_argument("--method", choices=("kmeans", "bins"), default="kmeans")
+    taudit = tokenize_sub.add_parser("audit", help="audit tokenizer manifest")
+    taudit.add_argument("--config", required=True)
+    taudit.add_argument("--fold", default="D1")
+    taudit.add_argument("--synthetic", action="store_true")
+    taudit.add_argument("--method", choices=("kmeans", "bins"), default="kmeans")
     return parser
 
 
@@ -444,6 +457,36 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tokenize_fit(args: argparse.Namespace) -> int:
+    from .tokenizers.pipeline import tokenize_fit
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = tokenize_fit(
+        config,
+        fold_id=str(args.fold),
+        method=str(args.method),
+        synthetic=synthetic,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_tokenize_audit(args: argparse.Namespace) -> int:
+    from .tokenizers.pipeline import tokenize_audit
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    report = tokenize_audit(
+        config,
+        fold_id=str(args.fold),
+        method=str(args.method),
+        synthetic=synthetic,
+    )
+    _emit_json(report)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning documented process exit codes."""
 
@@ -476,6 +519,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_train_baseline(args)
         if args.command == "evaluate":
             return _cmd_evaluate(args)
+        if args.command == "tokenize" and args.tokenize_command == "fit":
+            return _cmd_tokenize_fit(args)
+        if args.command == "tokenize" and args.tokenize_command == "audit":
+            return _cmd_tokenize_audit(args)
         raise ConfigError(f"unsupported command: {args.command}")
     except MjepaError as exc:
         print(f"error [{exc.error_name}]: {exc}", file=sys.stderr)
