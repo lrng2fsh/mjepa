@@ -159,6 +159,14 @@ def build_parser() -> argparse.ArgumentParser:
     rqueue.add_argument("--config", required=True)
     rqueue.add_argument("--dry-run", action="store_true")
 
+    shadow = subparsers.add_parser("shadow", help="mock/paper shadow replay and status")
+    shadow_sub = shadow.add_subparsers(dest="shadow_command", required=True)
+    sreplay = shadow_sub.add_parser("replay", help="idempotent synthetic mock replay")
+    sreplay.add_argument("--config", required=True)
+    sreplay.add_argument("--synthetic", action="store_true")
+    sstatus = shadow_sub.add_parser("status", help="shadow process/status summary")
+    sstatus.add_argument("--config", required=True)
+
     economic = subparsers.add_parser("economic", help="synthetic-only economic replay/report")
     economic_sub = economic.add_subparsers(dest="economic_command", required=True)
     ereplay = economic_sub.add_parser("replay", help="replay synthetic straddle fills/ledger")
@@ -621,6 +629,23 @@ def _cmd_research_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_shadow_replay(args: argparse.Namespace) -> int:
+    from .shadow import run_shadow_replay
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(run_shadow_replay(config, synthetic=synthetic))
+    return 0
+
+
+def _cmd_shadow_status(args: argparse.Namespace) -> int:
+    from .shadow import shadow_status
+
+    config = load_config(Path(args.config))
+    _emit_json(shadow_status(config))
+    return 0
+
+
 def _cmd_economic_replay(args: argparse.Namespace) -> int:
     from .economic.replay import run_synthetic_economic_replay
 
@@ -785,6 +810,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
             return _cmd_registry_list(args)
+        if args.command == "shadow" and args.shadow_command == "replay":
+            return _cmd_shadow_replay(args)
+        if args.command == "shadow" and args.shadow_command == "status":
+            return _cmd_shadow_status(args)
         if args.command == "economic" and args.economic_command == "replay":
             return _cmd_economic_replay(args)
         if args.command == "economic" and args.economic_command == "report":

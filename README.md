@@ -399,3 +399,27 @@ pytest -q
 Replay/report artifacts are under ignored `artifacts/<fold>_economic_synthetic/`.
 Real-data replay/report paths fail closed pending G0/rights, frozen champion
 and explicit review.
+
+## M14 — guarded mock/paper shadow replay and monitoring
+
+M14 adds `src/mjepa/shadow.py`: local shadow state starts **STOPPED** with
+orders/live service disabled; idempotent synthetic mock replay creates
+immutable versioned forecasts and appends scores only when actual labels
+mature/availability is reached, with no retroactive prediction changes;
+monitoring detects rights cancellation, stale snapshots, data gaps,
+model-version/rollback mismatch, OOD/abstain drift, coverage outside
+0.70–0.90 and insufficient sessions (<30); safe stop records reasons. No
+broker/order API, auto-retraining or live adaptation exists. CLI adds
+`shadow replay --synthetic` and `shadow status`.
+
+```bash
+python -m mjepa.cli shadow replay --config configs/v1.json --synthetic
+python -m mjepa.cli shadow status --config configs/v1.json
+pytest -q tests/integration/test_shadow.py
+pytest -q
+```
+
+State is under ignored `artifacts/shadow/state.json`. Real-data shadow
+operations and process start remain blocked pending rights/G0, M10/G4
+evidence and explicit operator authorization; mock replay reports 19 synthetic
+sessions (<30) as insufficient for any paper-shadow claim.
