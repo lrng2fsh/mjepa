@@ -1,0 +1,42 @@
+# MJEPA — implementation specification kit
+**Version 1.0.0 | 2026-12-27 | Research protocol, not a trained model**
+
+Market Joint Embedding Predictive Architecture (MJEPA) is an independent, local-first research engine for learning probabilistic financial-market dynamics. Options-chain structure and Greek behavior are its first specialization. FishingForAlphas is a downstream consumer, not a prerequisite.
+
+## Start here, in this order
+1. Read [AGENTS.md](AGENTS.md) and [MASTER-PLAN.md](MASTER-PLAN.md).
+2. Read [docs/00-RESEARCH-AND-DECISIONS.md](docs/00-RESEARCH-AND-DECISIONS.md). Do not skip the data-rights gate.
+3. Review [docs/01-ARCHITECTURE.md](docs/01-ARCHITECTURE.md), [docs/07-EVALUATION.md](docs/07-EVALUATION.md) and [configs/v1.json](configs/v1.json). These establish the contract BEFORE training.
+4. Start with [implementation/M00.md](implementation/M00.md). Give a coding agent just the current task, the linked documents, AGENTS.md and repository state. Do not ask a cheap model to design or execute all milestones at once.
+5. Run the prescribed tests, record results in templates, review the diff, commit and stop at the gate. For the next milestone, explicitly approve its entry conditions. Synthetic-only work can continue while license questions are unresolved; real-data ingestion cannot.
+6. Where requirements conflict, AGENTS.md and the normative design docs/configs prevail over examples; report a conflict and do not quietly reinterpret.
+
+## What is in this kit
+- Research assessment and source catalog with explicit reuse decisions.
+- Point-in-time market data, surface, token, model, forecast, evaluation, simulator, decision API, research registry and deployment contracts.
+- Machine-readable baseline configuration, milestone dependency/status map, forecast/experiment schemas and acceptance checklist.
+- 16 individually executable implementation cards (M00–M15), plus templates for evidence, agent handoff, changes and rights approvals.
+- A standard-library-only packaging/sanity checker; run `python scripts/check_spec.py` in this directory.
+
+This is specification scaffolding, **not a functioning MJEPA codebase**. The commands in the implementation cards describe interfaces to be created by those tasks, not existing commands. The kit does not contain market data, trained weights, provider credentials or a backtest. All proposed scientific gates are pre-registration defaults, not demonstrated forecasts or trading results.
+
+## Creating the repository
+Extract the contents of this directory to a new empty repository (e.g., C:\work\dev\mjepa); keep filenames intact. Initialize Git, commit the kit, and complete M00 on a feature branch. Use Python 3.11 or 3.12 (pick and pin one after checking GPU compatibility), a virtual environment and CPU-first tests. No external service is required for synthetic fixtures. On Windows use PowerShell: `py -3.11 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, then `python -m pip install -e ".[dev]"` once M00 provides pyproject.toml. On Unix: `python3 -m venv .venv && source .venv/bin/activate`. Do not force a CUDA driver upgrade; the existing GTX 1060 has an old driver and modern wheels may not support it.
+
+## Agent kickoff prompt
+```text
+You are implementing one vetted MJEPA milestone, not redesigning MJEPA.
+Read AGENTS.md, MASTER-PLAN.md, configs/v1.json, implementation/M00.md
+and the references in that card. Inspect the current repository and prerequisites.
+Implement only M00, run its acceptance commands, and report actual test results.
+Use synthetic data; do not fetch ThetaData or spend money.
+Make no architecture changes or dependency additions without an ADR.
+Return changed files, tests, artifacts, unresolved limitations, and a proposed commit.
+Stop after M00. Do not claim scientific validation from synthetic tests.
+```
+On later turns replace M00 with the approved next card. Use the same workflow with DeepSeek, Qwen, Codex or another coding model. An independent reviewer must approve high-risk milestones; model identity alone is not a guarantee.
+
+## First research decision
+Can causal, point-in-time **option-surface information** improve a strictly held-out 30-minute volatility distribution forecast beyond price/volume, IV-only and same-capacity supervised baselines? Then ask whether JEPA improves performance and economics. If the effect is absent or too uncertain, stop scaling, record negative results, and investigate a bounded number of alternatives. Never manufacture alpha.
+
+Sources and date-sensitive items: [docs/15-SOURCES.md](docs/15-SOURCES.md). This kit is an original design based on published ideas, not a fork or licensed feed.

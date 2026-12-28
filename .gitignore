@@ -1,0 +1,30 @@
+# Local source material retained outside the repository
+/bkup/
+/MJEPA-Implementation-Specification-v1.0/
+
+# Secrets and local environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# Generated data and research artifacts
+/data/
+/artifacts/
+/logs/
+/checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+
+# Python tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/

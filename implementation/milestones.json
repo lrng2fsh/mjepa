@@ -1,0 +1,187 @@
+{
+  "spec_version": "1.0.0",
+  "notes": "No milestones implemented. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
+  "milestones": [
+    {
+      "id": "M00",
+      "title": "Bootstrap",
+      "card": "implementation/M00.md",
+      "depends_on": [],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M01",
+      "title": "Provider rights",
+      "card": "implementation/M01.md",
+      "depends_on": [
+        "M00"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M02",
+      "title": "Canonical data",
+      "card": "implementation/M02.md",
+      "depends_on": [
+        "M01"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M03",
+      "title": "Features/Greeks",
+      "card": "implementation/M03.md",
+      "depends_on": [
+        "M02"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M04",
+      "title": "Labels/baselines",
+      "card": "implementation/M04.md",
+      "depends_on": [
+        "M03"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M05",
+      "title": "Tokenizers",
+      "card": "implementation/M05.md",
+      "depends_on": [
+        "M04"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M06",
+      "title": "JEPA core",
+      "card": "implementation/M06.md",
+      "depends_on": [
+        "M04",
+        "M05"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M07",
+      "title": "Walk-forward research",
+      "card": "implementation/M07.md",
+      "depends_on": [
+        "M04",
+        "M05",
+        "M06"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M08",
+      "title": "Asset/memory",
+      "card": "implementation/M08.md",
+      "depends_on": [
+        "M07"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M09",
+      "title": "World model",
+      "card": "implementation/M09.md",
+      "depends_on": [
+        "M07"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M10",
+      "title": "Economic replay",
+      "card": "implementation/M10.md",
+      "depends_on": [
+        "M07"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M11",
+      "title": "Jev integration",
+      "card": "implementation/M11.md",
+      "depends_on": [
+        "M10"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M12",
+      "title": "Registry",
+      "card": "implementation/M12.md",
+      "depends_on": [
+        "M07"
+      ],
+      "status": "PLANNED",
+      "conditional": false,
+      "review_required": true
+    },
+    {
+      "id": "M13",
+      "title": "API/Studio",
+      "card": "implementation/M13.md",
+      "depends_on": [
+        "M07",
+        "M12"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M14",
+      "title": "Shadow deployment",
+      "card": "implementation/M14.md",
+      "depends_on": [
+        "M10",
+        "M13"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    },
+    {
+      "id": "M15",
+      "title": "Scale",
+      "card": "implementation/M15.md",
+      "depends_on": [
+        "M07",
+        "M10",
+        "M12"
+      ],
+      "status": "PLANNED",
+      "conditional": true,
+      "review_required": true
+    }
+  ]
+}

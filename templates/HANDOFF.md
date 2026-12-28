@@ -1,0 +1,14 @@
+# Implementation handoff — TEMPLATE
+- Milestone / branch / commit:
+- Prerequisites and approvals (paths):
+- Scope implemented and explicitly omitted:
+- Files changed:
+- Commands executed / exit codes / test counts / skips:
+- Golden fixture outputs and numerical tolerances:
+- Artifacts / hashes / synthetic vs real:
+- CPU/GPU throughput, peak RAM/VRAM, storage, spend:
+- Rights and data handling:
+- Failure cases and unresolved blockers:
+- Gate status proposed (ENGINEERING_PASS / SCIENTIFIC_PASS / NEGATIVE_RESULT / BLOCKED / DEFERRED):
+- Independent reviewer decision and evidence:
+- Next allowed milestone (none until approval):

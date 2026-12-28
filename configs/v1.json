@@ -1,0 +1,61 @@
+{
+  "spec_version": "1.0.0",
+  "mode": "synthetic",
+  "data": {
+    "provider": "synthetic",
+    "data_root": "./data",
+    "artifact_root": "./artifacts",
+    "calendar": "XNYS",
+    "timezone": "America/New_York",
+    "universe_proposed": ["SPY", "QQQ", "NVDA", "MSFT", "TSLA"],
+    "pilot_universe_proposed": ["SPY", "QQQ", "NVDA"],
+    "interval_minutes": 5,
+    "lookback_steps": 24,
+    "feature_warmup_steps": 12,
+    "horizon_steps": [1, 3, 6, 12],
+    "primary_horizon_steps": 6,
+    "max_quote_age_seconds": 300,
+    "standard_multiplier": 100,
+    "exclude_session_expiration": true,
+    "min_surface_coverage": 0.25,
+    "pilot_sessions": 20,
+    "validation_embargo_sessions": 1
+  },
+  "surface": {
+    "rights": ["C","P"],
+    "moneyness_edges": [-0.2,-0.175,-0.15,-0.125,-0.1,-0.075,-0.05,-0.025,0.0,0.025,0.05,0.075,0.1,0.125,0.15,0.175,0.2],
+    "tte_days_edges": [0,1,3,7,14,21,30,45,60],
+    "channels": ["mid_rel","spread_rel","iv","delta","gamma_scaled","theta_daily_rel","vega_rel","rho_rel","log_oi","log_opt_volume","log_bid_size","log_ask_size","log_quote_age","log_cell_count","iv_change","log_mid_change"],
+    "context_channels": ["r1","r3","r6","rv12","log_volume","mean_log_volume12","range_rel","body_rel","session_fraction","session_sin","session_cos","known_earnings_days"],
+    "patch_m": 4,
+    "patch_e": 2,
+    "normalize_clip": 8.0,
+    "normalize_scale_floor": 0.000001
+  },
+  "tokenization": {"primary":"continuous", "codebook_k":64,"codebook_max_patches":100000,"codebook_pad":0,"codebook_unk":1,"mask_distance_weight":0.25,"ood_percentile":0.99},
+  "model": {
+    "d_model":128,"asset_dim":16,"heads":4,"temporal_layers":2,"ffn_dim":256,"dropout":0.1,
+    "max_parameters":5000000, "use_asset_id": false,
+    "ema_start":0.99,"ema_end":0.999,"loss_beta":1.0,"variance_weight":1.0,"covariance_weight":0.01,
+    "collapse_std_floor":0.05,"collapse_rank_floor":8,"collapse_cosine_ceiling":0.98
+  },
+  "train": {
+    "device":"cpu", "batch_size":8,"accum_steps":4,"learning_rate":0.0003,"learning_rate_end":0.00003,"weight_decay":0.01,
+    "warmup_fraction":0.05,"gradient_clip":1.0,"max_steps":20000,"max_epochs":30,"eval_steps":1000,"patience":5,
+    "seeds":[42,43,44],"final_seed":42,"core_trial_cap":12,"amp":false
+  },
+  "evaluation": {
+    "primary_target":"log_realized_variance","quantiles":[0.1,0.5,0.9],"rv_floor":1e-12,"bootstrap_days":5,"bootstrap_resamples":10000,"bootstrap_seed":7321,
+    "min_eval_sessions":60, "primary_min_rel_improvement":0.02, "min_positive_dev_folds":2,
+    "sealed_holdout":"F","holdout_unlocked":false,
+    "folds":[
+      {"id":"D1","train":["2024-01-01","2024-08-01"],"validation":["2024-08-01","2024-09-01"],"calibration":["2024-09-01","2024-10-01"],"evaluation":["2024-10-01","2025-01-01"]},
+      {"id":"D2","train":["2024-01-01","2024-11-01"],"validation":["2024-11-01","2024-12-01"],"calibration":["2024-12-01","2025-01-01"],"evaluation":["2025-01-01","2025-04-01"]},
+      {"id":"D3","train":["2024-01-01","2025-02-01"],"validation":["2025-02-01","2025-03-01"],"calibration":["2025-03-01","2025-04-01"],"evaluation":["2025-04-01","2025-07-01"]},
+      {"id":"F","train":["2024-01-01","2025-05-01"],"validation":["2025-05-01","2025-06-01"],"calibration":["2025-06-01","2025-07-01"],"evaluation":["2025-07-01","2026-01-01"]}
+    ]
+  },
+  "economic":{"capital_usd":10000,"max_position_fraction":0.05,"max_open_fraction":0.1,"max_positions":2,"max_per_asset":1,"min_tte_days":7,"max_tte_days":21,"max_spread_relative":0.15,"entry_delay_steps":1,"exit_horizon_steps":6,"slippage_per_share":0.01,"commission_per_contract_side":0.65,"other_fee_per_contract_side":0.1,"signal_train_quantile":0.8,"min_trades":100,"max_drawdown_fraction":0.1},
+  "limits":{"approved_spend_usd":0,"max_disk_gb_decimal":50,"max_pilot_requests":100,"provider_concurrency":1,"allow_real_data":false,"allow_cloud":false,"allow_external_decisions":false},
+  "optional":{"peer_features":false,"probabilistic_paths":false,"jev":false,"live_shadow":false}
+}

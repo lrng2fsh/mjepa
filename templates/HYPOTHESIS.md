@@ -1,0 +1,13 @@
+# Preregistered hypothesis — TEMPLATE
+- Hypothesis ID and mechanism:
+- Null/alternative, meaningful effect and falsification:
+- Primary estimand/target/horizon/metrics, correction family:
+- Asset universe, observation dates, source rights, eligible sample/masks:
+- Fold design and frozen final test owner/hash:
+- Baselines, ablations, precise budget/seed list:
+- Exclusions, transaction/fill rules if economic:
+- Statistical test and minimum independent sessions:
+- Trial cap, cost cap, timeout:
+- Failure/negative/inconclusive criteria:
+- Decision authorized by / date before test:
+- Result (fill only after predictions sealed):

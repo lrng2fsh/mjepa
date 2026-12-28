@@ -1,0 +1,21 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"urn:mjepa:forecast:1.0",
+ "type":"object","additionalProperties":false,
+ "required":["schema_version","forecast_id","model_id","feature_version","asset_id","as_of","created_at","horizon_steps","interval_minutes","synthetic","rights_scope_id","coverage","abstain","reason_codes","calibration_status","log_rv_quantiles","return_quantiles","transition_probabilities"],
+ "properties":{
+  "schema_version":{"const":"1.0"},"forecast_id":{"type":"string","minLength":1},"model_id":{"type":"string","minLength":1},"feature_version":{"type":"string","minLength":1},"asset_id":{"type":"string","minLength":1},
+  "as_of":{"type":"string","format":"date-time"},"created_at":{"type":"string","format":"date-time"},"horizon_steps":{"enum":[1,3,6,12]},"interval_minutes":{"const":5},
+  "synthetic":{"type":"boolean"},"rights_scope_id":{"type":"string","minLength":1},"coverage":{"type":"number","minimum":0,"maximum":1},
+  "abstain":{"type":"boolean"},"reason_codes":{"type":"array","items":{"type":"string"},"uniqueItems":true},"calibration_status":{"enum":["calibrated","uncalibrated","not_applicable"]},
+  "log_rv_quantiles":{"anyOf":[{"$ref":"#/$defs/quantiles"},{"type":"null"}]},"return_quantiles":{"anyOf":[{"$ref":"#/$defs/quantiles"},{"type":"null"}]},
+  "iv_change_quantiles":{"anyOf":[{"$ref":"#/$defs/quantiles"},{"type":"null"}]},
+  "transition_probabilities":{"anyOf":[{"type":"null"},{"type":"object","additionalProperties":false,"required":["compression","middle","expansion"],"properties":{"compression":{"$ref":"#/$defs/prob"},"middle":{"$ref":"#/$defs/prob"},"expansion":{"$ref":"#/$defs/prob"}}}]},
+  "transition_thresholds":{"type":["object","null"],"additionalProperties":false,"required":["low_log_rv","high_log_rv"],"properties":{"low_log_rv":{"type":"number"},"high_log_rv":{"type":"number"}}},
+  "ood_score":{"type":["number","null"]},"latent_state_id":{"type":["string","null"]}
+ },
+ "$defs":{
+  "quantiles":{"type":"object","additionalProperties":false,"required":["q10","q50","q90"],"properties":{"q10":{"type":"number"},"q50":{"type":"number"},"q90":{"type":"number"}}},
+  "prob":{"type":"number","minimum":0,"maximum":1}
+ }
+}
