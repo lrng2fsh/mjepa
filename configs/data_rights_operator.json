@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "scope_id": "theta_v3-operator-authorized-local-2026-12-28",
+  "provider": "theta_v3",
+  "status": "APPROVED",
+  "permissions": {
+    "real_data": true,
+    "storage": true,
+    "train": true,
+    "derived": true,
+    "cloud": false,
+    "external": false,
+    "export": false
+  },
+  "owner": "operator",
+  "source": "Operator attestation in chat on 2026-12-28; existing local ThetaData-derived data in C:\\Work\\Trading\\Data",
+  "terms_url": "https://www.thetadata.net/subscriber-agreement",
+  "terms_version": null,
+  "approval_reference": "operator chat: storage, derived features and training allowed while membership is active",
+  "approved_by": "operator",
+  "approved_at": "2026-12-28T00:00:00Z",
+  "expires_at": "2026-12-31",
+  "storage_locations": [
+    "C:\\Work\\Trading\\Data",
+    "C:\\Work\\Trading\\mjepa\\data\\real_pilot_probe"
+  ],
+  "third_parties": [],
+  "retention_action": "Use and retain local raw and derived artifacts only while membership is active; recheck membership before the 2026-12-31 review date and stop use on lapse.",
+  "prohibited_operations": [
+    "cloud transfer",
+    "external API transfer",
+    "export or redistribution",
+    "broker orders"
+  ],
+  "notes": "Operator attestation records account-specific permission; terms version was not supplied. This manifest does not authorize a new live provider request plan."
+}

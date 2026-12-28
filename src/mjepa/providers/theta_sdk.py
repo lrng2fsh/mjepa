@@ -167,10 +167,8 @@ class ThetaSdkPilotAdapter:
         manifest = self.rights.require("real_data", provider="theta_v3", scope_id=request.scope_id)
         if manifest.provider != "theta_v3":
             raise ProviderRightsError("rights scope belongs to a different provider")
-        if not manifest.approval_reference or not manifest.terms_version:
-            raise ProviderRightsError(
-                "written rights approval and vendor terms version are required"
-            )
+        if not manifest.approval_reference or not manifest.retention_action:
+            raise ProviderRightsError("rights approval and retention terms are required")
         if request.asset not in PILOT_ASSETS or request.capability not in PILOT_CAPABILITIES:
             raise ConfigError("request is outside ADR-001 pilot scope")
         expected = plan_sdk_pilot(

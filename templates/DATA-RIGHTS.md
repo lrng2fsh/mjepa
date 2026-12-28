@@ -1,25 +1,25 @@
-# Data permission checkpoint — M01 (not approval)
+# Data permission checkpoint — operator-attested local scope
 
-- Operator: operator states local storage is permitted while membership is active and points to existing ThetaData-derived files in `C:\Work\Trading\Data`. The account-specific vendor text has not been supplied to this repository.
+- Operator: operator confirms local storage, derived features and training are permitted while membership is active and points to existing ThetaData-derived files in `C:\Work\Trading\Data`. Recorded in `configs/data_rights_operator.json`; account-specific agreement text has not been supplied.
 - Provider / product / actual agreement version: ThetaData / Theta Terminal v3 (public docs reviewed; actual signed terms/version not verified).
-- Account entitlement verified: no — options entitlement does not prove stock/index entitlement; terminal not queried.
-- Permission evidence / written response reference: none on file.
-- Expiration / cancellation / termination deletion deadlines: unknown; written clarification required.
-- Scope ID: `theta_v3-unapproved` (see `configs/data_rights.json`; status `BLOCKED_REAL_DATA`).
+- Account entitlement verified: options quote/Greek/OI access observed in the bounded local probe; stock intraday OHLC was denied. Index entitlement is not established by that probe.
+- Permission evidence / written response reference: operator chat attestation on 2026-12-28; no vendor response or account-specific agreement text on file.
+- Expiration / cancellation / termination deletion deadlines: permission lasts only while membership is active per operator; exact membership end date is not recorded. Scope review date is 2026-12-31.
+- Scope ID: `theta_v3-operator-authorized-local-2026-12-28` (see `configs/data_rights_operator.json`; synthetic default remains in `configs/data_rights.json`).
 - Local raw history storage permitted? Operator attests yes while membership is active; account-specific terms and termination date are not recorded here. Existing files are in `C:\Work\Trading\Data` and the ignored local probe directory.
-- Transformed features / labels permitted? [unknown / denied by default]
-- Training / trained weights / token codes / embedding memory permitted? [unknown / denied by default]
-- Retaining derived artifacts after cancellation permitted? [unknown / denied by default]
-- Cloud processing / transfer / backups permitted? [unknown / denied by default]
-- External Jev/LLM summaries permitted? [unknown / denied by default]
-- Redistribution / API integration / commercial licensing permitted? [unknown / denied by default]
-- Approved storage destinations / recipients: none for real data.
-- Prohibited operations: all real-data ingestion, persistent storage, derived artifact retention, cloud transfer, external transfer, export/redistribution until written approval.
+- Transformed features / labels permitted? Operator attests yes while membership is active.
+- Training / trained weights / token codes / embedding memory permitted? Operator attests yes while membership is active.
+- Retaining derived artifacts after cancellation permitted? No permission attested; stop use on membership lapse and review deletion obligations.
+- Cloud processing / transfer / backups permitted? No.
+- External Jev/LLM summaries permitted? No.
+- Redistribution / API integration / commercial licensing permitted? No external redistribution; local private consumption only.
+- Approved storage destinations / recipients: `C:\Work\Trading\Data` and ignored `C:\Work\Trading\mjepa\data\real_pilot_probe`; operator only.
+- Prohibited operations: cloud transfer, external transfer, export/redistribution and orders. New live provider requests require a separate bounded execution approval; existing local data may be used within the operator-attested scope.
 - Deletion/certification procedure and reviewer: deletion dry-run helper only; no automated destructive deletion; operator must confirm and apply after approval.
-- Approved by / time: not approved.
-- Status: BLOCKED_REAL_DATA
+- Approved by / time: operator attestation, 2026-12-28; review by 2026-12-31 while membership remains active.
+- Status: APPROVED for local storage, derived features and training in the operator scope; synthetic default configuration remains unchanged.
 
-Suggested vendor questions: Please confirm in writing whether my personal subscription permits storing historical quotes/Greeks locally for research, transforming them into research feature tables, training neural models, retaining learned weights/embeddings during and after subscription termination, using third-party compute with no redistribution, sending derived summaries to an external AI API, and consuming forecasts privately via another local application. Please specify usage/retention, derivative attribution/deletion, commercial terms, and applicable exchange terms. Do not send credentials with the question.
+Open recordkeeping detail: retain the account-specific agreement/version if available and determine the deletion obligation when membership ends. No permission for post-membership retention is claimed.
 
 M01 synthetic/mock path only: `providers capabilities --provider synthetic` and
 `providers probe --provider theta_v3 --dry-run` work without real data; `--execute`

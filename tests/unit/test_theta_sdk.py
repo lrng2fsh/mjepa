@@ -51,7 +51,8 @@ def _rights(*, approved: bool = True) -> RightsPolicy:
             "status": "APPROVED" if approved else "BLOCKED_REAL_DATA",
             "permissions": {"real_data": approved},
             "approval_reference": "mock-written-rights",
-            "terms_version": "mock-version",
+            "terms_version": None,
+            "retention_action": "mock local retention",
             "expires_at": "2099-01-01T00:00:00Z",
         }
     )

@@ -20,12 +20,13 @@ invent volume, or use it to satisfy any bar-dependent gate without a separate
 approved protocol. No subscription upgrade or paid action is approved.
 
 This decision authorizes mock-tested adapter, schema, rights, quota and audit
-engineering. **It does not approve further live requests, real-data ingestion,
-retention, training, or G0.** Those remain blocked until written vendor terms
-cover local storage and derived artifacts, the applicable entitlement and
-retention rules are recorded in the rights manifest, and the operator approves
-the specific bounded execution plan. Cloud, external transfer, export, orders,
-and sealed-holdout unlock remain prohibited.
+engineering. The operator subsequently attested that local storage, derived
+features and training are allowed while membership is active; this is recorded
+in `configs/data_rights_operator.json`. Existing local data may be inspected
+and used for research within that scope. **New live requests and G0 are not
+approved by this ADR.** A specific bounded execution plan and coverage audit
+remain necessary. Cloud, external transfer, export, orders, and sealed-holdout
+unlock remain prohibited.
 
 ## Context and conflict
 
@@ -68,10 +69,11 @@ Implement the selected **local real-data pilot** engineering path:
 1. Keep synthetic defaults/tests intact; add an explicit operator-approved
    real-data configuration/physical path (or separate local runner) rather
    than silently flipping M00 safety defaults.
-2. Record rights scope `theta_v3-operator-authorized-local-2026-12-28`
-   (local storage/training/derived research; cloud/external/export/orders
-   prohibited) with operator approval evidence and vendor terms/retention
-   confirmation obtained/recorded before any claim of G0.
+2. Use rights scope `theta_v3-operator-authorized-local-2026-12-28`
+   for operator-attested local storage/training/derived research while
+   membership is active; cloud/external/export/orders remain prohibited.
+   Recheck membership at the manifest review date and record any account terms
+   later provided. Rights approval alone does not establish G0 coverage.
 3. Add a guarded direct ThetaData SDK fetcher (or keep it in a separate
    trusted local worker) with hard request/disk/time caps, raw ignored storage,
    lineage/hashes, and no credentials in logs/Git. Pin `thetadata` and its
@@ -100,18 +102,17 @@ Implement the selected **local real-data pilot** engineering path:
 
 ## Consequences (scientific validity, data rights, budget)
 
-- Real options data can support G0 pilot evidence only after rights/terms
-  confirmation and coverage measurement; synthetic results remain non-evidence.
+- Real options data can support G0 pilot evidence only after a point-in-time
+  coverage measurement and protocol review; synthetic results remain non-evidence.
 - Existing subscription is live; bounded requests are being used, but no new
   paid upgrade/purchase is authorized. Stock OHLC denial blocks a fully
   vendor-native intraday underlying bar series unless subscription is expanded
   or an explicit restricted-price adapter is approved.
-- The operator states that local storage is permitted while membership remains
-  active and points to existing ThetaData-derived files in
-  `C:\Work\Trading\Data`. This is an operator attestation about the account's
-  terms, not a recorded vendor grant for model training, derived artifact
-  retention, or redistribution. Reuse the existing store read-only when
-  assessing coverage; do not copy its contents into Git.
+- The operator confirms local storage, derived features and training are
+  permitted while membership remains active and points to existing
+  ThetaData-derived files in `C:\Work\Trading\Data`. This is recorded as an
+  operator attestation, not a claim that the account agreement text was
+  supplied. Reuse the store without copying its contents into Git.
 - Raw probe files remain ignored under `data/real_pilot_probe/`; manifest
   `data/real_pilot_probe/probe_manifest.json` records counts/hashes, not
   credentials. No cloud/external transfer or broker order path.
@@ -137,6 +138,7 @@ do not reuse synthetic outputs or unlock F.
 ## Reviewer approval and date
 
 Operator approved the engineering path in chat on 2026-12-28 ("Ok resolved
-adr-001 then"). Vendor rights terms confirmation, a real-data execution
-approval, and independent rights review remain pending. This ADR does not
-change the MJEPA `BLOCKED_REAL_DATA` default or claim G0.
+adr-001 then"). The operator separately confirmed membership-based local
+storage, derived research and training. A new live-request execution approval
+and independent rights review remain pending. This ADR keeps the synthetic
+default config and does not claim G0.

@@ -1,0 +1,52 @@
+# Existing local data: read-only research feasibility (2026-12-28)
+
+## Authorization and method
+
+The operator attests that local storage, derived features and training are
+permitted while the ThetaData membership is active. The scoped record is
+`configs/data_rights_operator.json`, with review due 2026-12-31. This report
+uses only aggregate metadata from the existing `C:\Work\Trading\Data`
+DuckDB catalog and the ignored one-day probe under `data/real_pilot_probe/`.
+No new provider request, raw-data copy, model fitting, or sealed-holdout access
+occurred. The tracked `configs/v1.json` remains synthetic-only.
+
+## Coverage observed
+
+| Source | Coverage | Fit to selected ADR-001 pilot |
+| --- | --- | --- |
+| Shared `spx_1m` | 294,525 price observations, 765 sessions, 2023-12-01 to 2026-12-18 | SPX index, not the selected SPY/QQQ/NVDA ETF universe; price observation is not an OHLCV bar. |
+| Shared `quotes_5m` | 14,950,243 overlay and 1,515,514 regime rows, both labeled SPX, across roughly 2,790 sessions | Selected SPX/SPXW contracts, not a full ETF option surface. Index/settlement conventions require a separate protocol. |
+| ETF probe, 2024-01-02 | SPY 17,380, QQQ 17,380, NVDA 4,740 quote rows; corresponding Greek rows 53,720 / 48,980 / 30,020 | One session per asset; insufficient for the 20-session G0 pilot or train/validation/calibration/evaluation roles. |
+
+For the one-day ETF probe, all quote rows had an exact
+`symbol/expiration/strike/right/timestamp` match in the Greek table. The
+positive, non-crossed quote fractions were 0.9833 (SPY), 0.9761 (QQQ), and
+0.9873 (NVDA). Each asset had 79 distinct quote and Greek timestamps, with no
+timestamp parse failures. All Greek rows had a positive `underlying_price` and
+an `underlying_timestamp` no later than the Greek timestamp. These are
+structural checks only; they do not establish conservative publication time,
+full-session usable coverage, feature validity, or predictive value.
+
+## Research decision
+
+Keep the selected SPY/QQQ/NVDA pilot separate from the shared SPX history.
+Use the existing one-day probe to implement and test a point-in-time canonical
+adapter and coverage audit without new network calls. The shared SPX data can
+support a separate exploratory index study only after its instrument and
+settlement rules are specified; it cannot stand in for the ETF pilot or G0.
+
+The full 20-session, three-asset, three-capability plan entails 180 SDK
+requests, exceeding the current 100-request cap. A staged request plan and
+specific execution approval are required before collecting additional days.
+No scientific gate is passed by this inventory.
+
+### Proposed bounded acquisition stage
+
+Use the first five XNYS sessions of 2024: January 2, 3, 4, 5 and 8. January 2
+already exists locally. For January 3–8, request quotes, first-order Greeks
+and open interest for SPY, QQQ and NVDA at 5-minute resolution where the SDK
+supports an interval: 4 days × 3 assets × 3 capabilities = **36 new requests**.
+Keep the first stage under a 100-request cap, one concurrent request, and the
+existing local byte/disk limits. Audit timestamp availability, contract keys,
+quote validity, per-session coverage and lineage before proposing the other
+15 sessions. Do not infer stock OHLCV from Greek `underlying_price`.

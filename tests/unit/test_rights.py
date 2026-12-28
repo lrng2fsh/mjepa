@@ -160,8 +160,21 @@ def test_default_rights_manifest_is_blocked_and_template_matches() -> None:
     policy = RightsPolicy.from_file(REPO_ROOT / "configs" / "data_rights.json")
     assert policy.status_for(provider="theta_v3") == "BLOCKED_REAL_DATA"
     template = (REPO_ROOT / "templates" / "DATA-RIGHTS.md").read_text(encoding="utf-8")
-    assert "Status: BLOCKED_REAL_DATA" in template
-    assert "No real data" in template or "none for real data" in template.lower()
+    assert "operator-attested local scope" in template
+    operator_scope = RightsManifest.from_file(
+        REPO_ROOT / "configs" / "data_rights_operator.json"
+    )
+    assert operator_scope.status == "APPROVED"
+    effective = operator_scope.effective_permissions(
+        now=datetime(2026, 12, 28, tzinfo=UTC)
+    )
+    assert all(effective[key] for key in ("real_data", "storage", "derived", "train"))
+    assert not any(effective[key] for key in ("cloud", "external", "export"))
+    assert not any(
+        operator_scope.effective_permissions(
+            now=datetime(2027, 1, 1, tzinfo=UTC)
+        ).values()
+    )
 
 
 def test_deletion_dry_run_lists_lineage_without_deleting(tmp_path: Path) -> None:
