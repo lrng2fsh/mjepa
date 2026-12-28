@@ -106,6 +106,12 @@ Implement the selected **local real-data pilot** engineering path:
   paid upgrade/purchase is authorized. Stock OHLC denial blocks a fully
   vendor-native intraday underlying bar series unless subscription is expanded
   or an explicit restricted-price adapter is approved.
+- The operator states that local storage is permitted while membership remains
+  active and points to existing ThetaData-derived files in
+  `C:\Work\Trading\Data`. This is an operator attestation about the account's
+  terms, not a recorded vendor grant for model training, derived artifact
+  retention, or redistribution. Reuse the existing store read-only when
+  assessing coverage; do not copy its contents into Git.
 - Raw probe files remain ignored under `data/real_pilot_probe/`; manifest
   `data/real_pilot_probe/probe_manifest.json` records counts/hashes, not
   credentials. No cloud/external transfer or broker order path.

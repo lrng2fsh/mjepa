@@ -1,12 +1,12 @@
 # Data permission checkpoint — M01 (not approval)
 
-- Operator: operator/owner has not supplied written vendor confirmation; no real-data approval recorded.
+- Operator: operator states local storage is permitted while membership is active and points to existing ThetaData-derived files in `C:\Work\Trading\Data`. The account-specific vendor text has not been supplied to this repository.
 - Provider / product / actual agreement version: ThetaData / Theta Terminal v3 (public docs reviewed; actual signed terms/version not verified).
 - Account entitlement verified: no — options entitlement does not prove stock/index entitlement; terminal not queried.
 - Permission evidence / written response reference: none on file.
 - Expiration / cancellation / termination deletion deadlines: unknown; written clarification required.
 - Scope ID: `theta_v3-unapproved` (see `configs/data_rights.json`; status `BLOCKED_REAL_DATA`).
-- Local raw history storage permitted? [unknown / denied by default]
+- Local raw history storage permitted? Operator attests yes while membership is active; account-specific terms and termination date are not recorded here. Existing files are in `C:\Work\Trading\Data` and the ignored local probe directory.
 - Transformed features / labels permitted? [unknown / denied by default]
 - Training / trained weights / token codes / embedding memory permitted? [unknown / denied by default]
 - Retaining derived artifacts after cancellation permitted? [unknown / denied by default]
