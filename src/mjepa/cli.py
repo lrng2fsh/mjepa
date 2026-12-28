@@ -175,6 +175,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="comma-separated fold ids; default all configured non-sealed folds",
     )
+    rjepa = research_sub.add_parser(
+        "jepa-test",
+        help="pre-registered restricted JEPA vs matched supervised B3 test",
+    )
+    rjepa.add_argument("--config", required=True)
+    rjepa.add_argument("--raw-root", default="data/real_research_raw")
+    rjepa.add_argument("--fold", default="E6")
+    rjepa.add_argument("--seeds", default="42,43,44")
+    rjepa.add_argument("--pretrain-epochs", type=int, default=5)
+    rjepa.add_argument("--supervised-epochs", type=int, default=10)
+    rjepa.add_argument("--finetune-epochs", type=int, default=5)
+    rjepa.add_argument("--learning-rate", type=float, default=3e-4)
 
     world = subparsers.add_parser("world", help="synthetic residual scenario library")
     world_sub = world.add_subparsers(dest="world_command", required=True)
@@ -696,6 +708,30 @@ def _cmd_research_real_pilot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_research_jepa_test(args: argparse.Namespace) -> int:
+    from .jepa_real_test import run_jepa_test
+
+    config = load_config(Path(args.config))
+    seeds = tuple(
+        int(item.strip())
+        for item in str(args.seeds).split(",")
+        if item.strip()
+    )
+    _emit_json(
+        run_jepa_test(
+            config,
+            raw_root=str(args.raw_root),
+            fold_id=str(args.fold),
+            seeds=seeds,
+            pretrain_epochs=int(args.pretrain_epochs),
+            supervised_epochs=int(args.supervised_epochs),
+            finetune_epochs=int(args.finetune_epochs),
+            learning_rate=float(args.learning_rate),
+        )
+    )
+    return 0
+
+
 def _cmd_world_fit(args: argparse.Namespace) -> int:
     from .world.scenario import fit_world_residual_library
 
@@ -957,6 +993,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_research_propose(args)
         if args.command == "research" and args.research_command == "real-pilot":
             return _cmd_research_real_pilot(args)
+        if args.command == "research" and args.research_command == "jepa-test":
+            return _cmd_research_jepa_test(args)
         if args.command == "registry" and args.registry_command == "init":
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
