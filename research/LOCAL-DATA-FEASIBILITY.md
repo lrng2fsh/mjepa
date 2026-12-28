@@ -60,7 +60,7 @@ An independent review of the first run found early-close post-close row
 contamination, missing configured embargo, ignored multiple-testing/calibration
 gates, pooled B0/B1 defects and provenance-hash gaps. Those were fixed
 (`research/REAL-DATA-REVIEW.md`) and the evaluation was extended with a
-pre-specified v2 feature/model iteration:
+post-result exploratory v2 feature/model iteration:
 
 - observations are filtered to XNYS `[session_open, session_close]`;
 - same-session expirations are excluded per `exclude_session_expiration=true`;
@@ -118,12 +118,12 @@ not touch F and is not part of the original preregistered D1-D3 family.
   - E4: B2 ridge full 0.2190, B2 GBR full 0.2315, B1 persistence 0.2520, B1 EWMA 0.2547.
 - **Calibrated GBR does not show option increments:** GBR H1 increments are
   +0.21% D1, +3.12% D2, -1.02% D3, -0.89% E4 (all GBR calibrated in all folds;
-  GBR H1 gate 0/4). H2 Greek increment is similarly unsupported (ridge
+  GBR exploratory reference thresholds 0/4). H2 Greek increment is similarly unsupported (ridge
   +0.43% / -2.50% / -3.43% / +1.67%; GBR -0.43% / +0.26% / -0.43% / -0.44%).
 - **Calibration:** GBR coverage is 0.761–0.815 in all folds (calibrated).
   Ridge is calibrated in D1/D2 but still uncalibrated in D3 (0.697–0.733) and
   E4 (0.671–0.717); D2 B0 and D3 B0 are uncalibrated.
-- Primary H1 ridge gate passes 0/4; exploratory GBR H1 gate passes 0/4.
+- Original H1 ridge gate passes 0/4 under v2; exploratory GBR H1 reference thresholds pass 0/4.
 
 ### Previous iteration (preserved context)
 

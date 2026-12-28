@@ -34,8 +34,16 @@ from .provenance import atomic_write_json, canonical_json_sha256, sha256_file
 from .types import LoadedConfig
 
 
-def _code_revision(root: Path) -> str | None:
+def _code_revision(root: Path) -> str:
     try:
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
         completed = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=str(root),
@@ -45,9 +53,13 @@ def _code_revision(root: Path) -> str | None:
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
-        return None
+        raise ConfigError("real evaluation requires a clean Git revision") from None
     revision = completed.stdout.strip()
-    return revision if completed.returncode == 0 and len(revision) == 40 else None
+    if status.returncode != 0 or completed.returncode != 0 or len(revision) != 40:
+        raise ConfigError("real evaluation requires a clean Git revision")
+    if status.stdout.strip():
+        raise ConfigError("real evaluation requires a clean tracked Git worktree")
+    return revision
 
 
 def _environment() -> dict[str, str]:
@@ -641,6 +653,59 @@ def _compare(
     )
 
 
+def _comparison_gate_fields(
+    key: str,
+    primary_key: str,
+    comp: Mapping[str, Any],
+    evaluation: Mapping[str, Any],
+    *,
+    sufficient: bool,
+    min_rel: float,
+) -> dict[str, Any]:
+    primary = key == primary_key
+    model_name = str(comp.get("model", ""))
+    model_calibration = str(
+        evaluation.get(model_name, {}).get("calibration_status", "unknown")
+    )
+    rel = comp.get("mean_relative_improvement")
+    lower = bool(comp.get("ci95_lower_positive", False))
+    p_value = comp.get("p_value_one_sided")
+    inconclusive = bool(comp.get("inconclusive", True))
+    meets_min = bool(
+        sufficient
+        and rel is not None
+        and float(rel) >= min_rel
+        and lower
+        and not inconclusive
+    )
+    adjusted_p = comp.get("exploratory_holm_adjusted_p_value")
+    test_p = p_value if primary else adjusted_p
+    significant = bool(
+        test_p is not None and float(test_p) < 0.05 and not inconclusive
+    )
+    calibrated = model_calibration == "calibrated"
+    reference_thresholds_met = bool(meets_min and significant and calibrated)
+    return {
+        "comparison": key,
+        "comparison_role": comp["comparison_role"],
+        "model": model_name,
+        "model_calibration_status": model_calibration,
+        "relative_improvement": rel,
+        "ci95_lower": comp.get("ci_low"),
+        "ci95_upper": comp.get("ci_high"),
+        "ci95_lower_positive": lower,
+        "p_value_one_sided": p_value,
+        "holm_adjusted_p_value": comp.get("holm_adjusted_p_value"),
+        "exploratory_holm_adjusted_p_value": adjusted_p,
+        "statistically_significant_0_05": significant,
+        "meets_min_improvement": meets_min,
+        "meets_exploratory_reference_thresholds": bool(
+            not primary and reference_thresholds_met
+        ),
+        "passes_primary_gate": bool(primary and reference_thresholds_met),
+    }
+
+
 def _raw_manifest_info(root: Path) -> dict[str, Any]:
     manifest_path = root / "manifest.json"
     if not manifest_path.is_file():
@@ -665,6 +730,7 @@ def _evaluate_fold(
     fold: Mapping[str, Any],
     all_rows: Sequence[dict[str, Any]],
     sessions: Sequence[str],
+    code_revision: str,
 ) -> dict[str, Any]:
     raw = config_raw(config)
     eval_cfg = raw["evaluation"]
@@ -900,40 +966,14 @@ def _evaluate_fold(
     min_rel = float(eval_cfg.get("primary_min_rel_improvement", 0.02))
 
     def _gate_fields(key: str) -> dict[str, Any]:
-        comp = comparisons[key]
-        model_name = str(comp.get("model", ""))
-        model_calibration = str(
-            evaluation.get(model_name, {}).get("calibration_status", "unknown")
+        return _comparison_gate_fields(
+            key,
+            primary_key,
+            comparisons[key],
+            evaluation,
+            sufficient=sufficient,
+            min_rel=min_rel,
         )
-        rel = comp.get("mean_relative_improvement")
-        lower = bool(comp.get("ci95_lower_positive", False))
-        p_value = comp.get("p_value_one_sided")
-        inconclusive = bool(comp.get("inconclusive", True))
-        meets_min = bool(
-            sufficient
-            and rel is not None
-            and float(rel) >= min_rel
-            and lower
-            and not inconclusive
-        )
-        significant = bool(
-            p_value is not None and float(p_value) < 0.05 and not inconclusive
-        )
-        calibrated = model_calibration == "calibrated"
-        return {
-            "comparison": key,
-            "model": model_name,
-            "model_calibration_status": model_calibration,
-            "relative_improvement": rel,
-            "ci95_lower": comp.get("ci_low"),
-            "ci95_upper": comp.get("ci_high"),
-            "ci95_lower_positive": lower,
-            "p_value_one_sided": p_value,
-            "holm_adjusted_p_value": comp.get("holm_adjusted_p_value"),
-            "statistically_significant_0_05": significant,
-            "meets_min_improvement": meets_min,
-            "passes_primary_gate": bool(meets_min and significant and calibrated),
-        }
 
     h1 = _gate_fields(primary_key)
     h2 = _gate_fields("B2_ridge_full_vs_B2_ridge_no_greek")
@@ -1019,7 +1059,7 @@ def _evaluate_fold(
         "g1_claimed": False,
         "g2_claimed": False,
         "config_sha256": config.sha256,
-        "code_revision": _code_revision(config.root),
+        "code_revision": code_revision,
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "environment": _environment(),
         "assets": sorted({str(row["asset_id"]) for row in eval_rows}),
@@ -1213,6 +1253,7 @@ def run_real_pilot(
     sessions.sort()
     if not sessions:
         raise ConfigError("no complete raw sessions available for selected folds")
+    code_revision = _code_revision(config.root)
     raw = config_raw(config)
     data_cfg = raw["data"]
     assert isinstance(data_cfg, Mapping)
@@ -1240,7 +1281,7 @@ def run_real_pilot(
     fold_reports: dict[str, Any] = {}
     for fold_id in fold_ids:
         fold_reports[fold_id] = _evaluate_fold(
-            config, fold_id, specs[fold_id], all_rows, sessions
+            config, fold_id, specs[fold_id], all_rows, sessions, code_revision
         )
     raw = config_raw(config)
     eval_cfg = raw["evaluation"]
@@ -1254,12 +1295,12 @@ def run_real_pilot(
         for item in fold_reports.values()
         if bool(item.get("h1_quotes_iv_increment", {}).get("passes_primary_gate"))
     )
-    gbr_positive_folds = sum(
+    gbr_exploratory_reference_folds = sum(
         1
         for item in fold_reports.values()
         if bool(
             item.get("gbr_h1_quotes_iv_increment", {}).get(
-                "passes_primary_gate"
+                "meets_exploratory_reference_thresholds"
             )
         )
     )
@@ -1283,7 +1324,7 @@ def run_real_pilot(
         "g1_claimed": False,
         "g2_claimed": False,
         "config_sha256": config.sha256,
-        "code_revision": _code_revision(config.root),
+        "code_revision": code_revision,
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "environment": _environment(),
         "raw_root": str(root),
@@ -1327,7 +1368,7 @@ def run_real_pilot(
         "fold_reports": fold_reports,
         "all_folds_sufficient": all_sufficient,
         "positive_dev_folds": positive_folds,
-        "gbr_positive_dev_folds": gbr_positive_folds,
+        "gbr_exploratory_reference_folds": gbr_exploratory_reference_folds,
         "min_positive_dev_folds": min_positive,
         "dev_gate_met": dev_gate_met,
         "calibration_failures": {

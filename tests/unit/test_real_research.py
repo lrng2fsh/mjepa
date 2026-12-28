@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,8 @@ from mjepa.config import load_config
 from mjepa.exceptions import ConfigError, GateError
 from mjepa.provenance import canonical_json_sha256
 from mjepa.real_research import (
+    _code_revision,
+    _comparison_gate_fields,
     _sessions_for_fold,
     build_real_pilot_rows,
     run_real_pilot,
@@ -18,6 +21,54 @@ from mjepa.real_research import (
 from mjepa.research.report import build_development_report
 from mjepa.research.walkforward import run_synthetic_walkforward
 from tests.conftest import REPO_ROOT
+
+
+def test_real_evaluation_requires_clean_git_revision(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init")
+    git("config", "user.name", "Research Test")
+    git("config", "user.email", "research-test@example.invalid")
+    source = tmp_path / "model.py"
+    source.write_text("version = 1\n", encoding="utf-8")
+    git("add", "model.py")
+    git("commit", "-m", "initial")
+    assert len(_code_revision(tmp_path)) == 40
+    source.write_text("version = 2\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="clean tracked Git worktree"):
+        _code_revision(tmp_path)
+
+
+def test_exploratory_comparison_cannot_pass_primary_gate() -> None:
+    primary_key = "ridge_h1"
+    comparison = {
+        "comparison_role": "exploratory",
+        "model": "gbr_no_greek",
+        "mean_relative_improvement": 0.1,
+        "ci95_lower_positive": True,
+        "p_value_one_sided": 0.001,
+        "exploratory_holm_adjusted_p_value": 0.2,
+        "inconclusive": False,
+    }
+    evaluation = {"gbr_no_greek": {"calibration_status": "calibrated"}}
+    fields = _comparison_gate_fields(
+        "gbr_h1", primary_key, comparison, evaluation, sufficient=True, min_rel=0.02
+    )
+    assert fields["statistically_significant_0_05"] is False
+    assert fields["meets_exploratory_reference_thresholds"] is False
+    assert fields["passes_primary_gate"] is False
+    comparison["exploratory_holm_adjusted_p_value"] = 0.01
+    fields = _comparison_gate_fields(
+        "gbr_h1", primary_key, comparison, evaluation, sufficient=True, min_rel=0.02
+    )
+    assert fields["meets_exploratory_reference_thresholds"] is True
+    assert fields["passes_primary_gate"] is False
+    comparison["comparison_role"] = "primary_h1"
+    fields = _comparison_gate_fields(
+        primary_key, primary_key, comparison, evaluation, sufficient=True, min_rel=0.02
+    )
+    assert fields["passes_primary_gate"] is True
 
 
 def _real_config(tmp_path: Path) -> Path:

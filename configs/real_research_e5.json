@@ -1,0 +1,326 @@
+{
+  "data": {
+    "artifact_root": "./artifacts",
+    "calendar": "XNYS",
+    "data_root": "./data",
+    "exclude_session_expiration": true,
+    "feature_warmup_steps": 12,
+    "horizon_steps": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "interval_minutes": 5,
+    "lookback_steps": 24,
+    "max_quote_age_seconds": 300,
+    "min_surface_coverage": 0.25,
+    "pilot_sessions": 20,
+    "pilot_universe_proposed": [
+      "SPY",
+      "QQQ",
+      "NVDA"
+    ],
+    "primary_horizon_steps": 6,
+    "provider": "theta_sdk",
+    "standard_multiplier": 100,
+    "timezone": "America/New_York",
+    "universe_proposed": [
+      "SPY",
+      "QQQ",
+      "NVDA",
+      "MSFT",
+      "TSLA"
+    ],
+    "validation_embargo_sessions": 1
+  },
+  "economic": {
+    "capital_usd": 10000,
+    "commission_per_contract_side": 0.65,
+    "entry_delay_steps": 1,
+    "exit_horizon_steps": 6,
+    "max_drawdown_fraction": 0.1,
+    "max_open_fraction": 0.1,
+    "max_per_asset": 1,
+    "max_position_fraction": 0.05,
+    "max_positions": 2,
+    "max_spread_relative": 0.15,
+    "max_tte_days": 21,
+    "min_trades": 100,
+    "min_tte_days": 7,
+    "other_fee_per_contract_side": 0.1,
+    "signal_train_quantile": 0.8,
+    "slippage_per_share": 0.01
+  },
+  "evaluation": {
+    "bootstrap_days": 5,
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 7321,
+    "folds": [
+      {
+        "calibration": [
+          "2024-09-01",
+          "2024-10-01"
+        ],
+        "evaluation": [
+          "2024-10-01",
+          "2025-01-01"
+        ],
+        "id": "D1",
+        "train": [
+          "2024-01-01",
+          "2024-08-01"
+        ],
+        "validation": [
+          "2024-08-01",
+          "2024-09-01"
+        ]
+      },
+      {
+        "calibration": [
+          "2024-12-01",
+          "2025-01-01"
+        ],
+        "evaluation": [
+          "2025-01-01",
+          "2025-04-01"
+        ],
+        "id": "D2",
+        "train": [
+          "2024-01-01",
+          "2024-11-01"
+        ],
+        "validation": [
+          "2024-11-01",
+          "2024-12-01"
+        ]
+      },
+      {
+        "calibration": [
+          "2025-03-01",
+          "2025-04-01"
+        ],
+        "evaluation": [
+          "2025-04-01",
+          "2025-07-01"
+        ],
+        "id": "D3",
+        "train": [
+          "2024-01-01",
+          "2025-02-01"
+        ],
+        "validation": [
+          "2025-02-01",
+          "2025-03-01"
+        ]
+      },
+      {
+        "calibration": [
+          "2025-06-01",
+          "2025-07-01"
+        ],
+        "evaluation": [
+          "2025-07-01",
+          "2026-01-01"
+        ],
+        "id": "F",
+        "train": [
+          "2024-01-01",
+          "2025-05-01"
+        ],
+        "validation": [
+          "2025-05-01",
+          "2025-06-01"
+        ]
+      },
+      {
+        "calibration": [
+          "2025-03-01",
+          "2025-04-01"
+        ],
+        "evaluation": [
+          "2026-01-02",
+          "2026-07-01"
+        ],
+        "id": "E4",
+        "train": [
+          "2024-01-01",
+          "2025-02-01"
+        ],
+        "validation": [
+          "2025-02-01",
+          "2025-03-01"
+        ]
+      },
+      {
+        "id": "E5",
+        "train": [
+          "2024-01-01",
+          "2025-02-01"
+        ],
+        "validation": [
+          "2025-02-01",
+          "2025-03-01"
+        ],
+        "calibration": [
+          "2025-03-01",
+          "2025-04-01"
+        ],
+        "evaluation": [
+          "2026-07-01",
+          "2026-10-01"
+        ]
+      }
+    ],
+    "holdout_unlocked": false,
+    "min_eval_sessions": 60,
+    "min_positive_dev_folds": 2,
+    "primary_min_rel_improvement": 0.02,
+    "primary_target": "log_realized_variance",
+    "quantiles": [
+      0.1,
+      0.5,
+      0.9
+    ],
+    "rv_floor": 1e-12,
+    "sealed_holdout": "F"
+  },
+  "limits": {
+    "allow_cloud": false,
+    "allow_external_decisions": false,
+    "allow_real_data": true,
+    "approved_spend_usd": 0,
+    "max_disk_gb_decimal": 50,
+    "max_pilot_requests": 5000,
+    "provider_concurrency": 5
+  },
+  "mode": "real_research",
+  "model": {
+    "asset_dim": 16,
+    "collapse_cosine_ceiling": 0.98,
+    "collapse_rank_floor": 8,
+    "collapse_std_floor": 0.05,
+    "covariance_weight": 0.01,
+    "d_model": 128,
+    "dropout": 0.1,
+    "ema_end": 0.999,
+    "ema_start": 0.99,
+    "ffn_dim": 256,
+    "heads": 4,
+    "loss_beta": 1.0,
+    "max_parameters": 5000000,
+    "temporal_layers": 2,
+    "use_asset_id": false,
+    "variance_weight": 1.0
+  },
+  "optional": {
+    "jev": false,
+    "live_shadow": false,
+    "peer_features": false,
+    "probabilistic_paths": false
+  },
+  "spec_version": "1.0.0",
+  "surface": {
+    "channels": [
+      "mid_rel",
+      "spread_rel",
+      "iv",
+      "delta",
+      "gamma_scaled",
+      "theta_daily_rel",
+      "vega_rel",
+      "rho_rel",
+      "log_oi",
+      "log_opt_volume",
+      "log_bid_size",
+      "log_ask_size",
+      "log_quote_age",
+      "log_cell_count",
+      "iv_change",
+      "log_mid_change"
+    ],
+    "context_channels": [
+      "r1",
+      "r3",
+      "r6",
+      "rv12",
+      "log_volume",
+      "mean_log_volume12",
+      "range_rel",
+      "body_rel",
+      "session_fraction",
+      "session_sin",
+      "session_cos",
+      "known_earnings_days"
+    ],
+    "moneyness_edges": [
+      -0.2,
+      -0.175,
+      -0.15,
+      -0.125,
+      -0.1,
+      -0.075,
+      -0.05,
+      -0.025,
+      0.0,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.125,
+      0.15,
+      0.175,
+      0.2
+    ],
+    "normalize_clip": 8.0,
+    "normalize_scale_floor": 1e-06,
+    "patch_e": 2,
+    "patch_m": 4,
+    "rights": [
+      "C",
+      "P"
+    ],
+    "tte_days_edges": [
+      0,
+      1,
+      3,
+      7,
+      14,
+      21,
+      30,
+      45,
+      60
+    ]
+  },
+  "tokenization": {
+    "codebook_k": 64,
+    "codebook_max_patches": 100000,
+    "codebook_pad": 0,
+    "codebook_unk": 1,
+    "mask_distance_weight": 0.25,
+    "ood_percentile": 0.99,
+    "primary": "continuous"
+  },
+  "train": {
+    "accum_steps": 4,
+    "amp": false,
+    "batch_size": 8,
+    "core_trial_cap": 12,
+    "device": "cpu",
+    "eval_steps": 1000,
+    "final_seed": 42,
+    "gradient_clip": 1.0,
+    "learning_rate": 0.0003,
+    "learning_rate_end": 3e-05,
+    "max_epochs": 30,
+    "max_steps": 20000,
+    "patience": 5,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "warmup_fraction": 0.05,
+    "weight_decay": 0.01
+  }
+}
