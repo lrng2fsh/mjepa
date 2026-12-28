@@ -186,3 +186,32 @@ never used for fitting; real-data features/audit are blocked without written
 rights. Synthetic surfaces may be sparse relative to the 25% primary coverage
 threshold; the report explicitly records zero/low primary coverage rather than
 fabricating populated cells.
+
+## M04 — labels, deterministic baselines and offline evaluation
+
+M04 adds `features/labels.py`, `models/{baselines,calibrate}.py` and
+`evaluation/{metrics,bootstrap,walkforward,forecast_contract}.py`: same-session
+horizon labels (`R_H`, `RV_H`, `Y_H`, masks, availability) in a separate
+immutable table; empirical B0, persistence/EWMA B1, ridge+residual and quantile
+gradient-boost B2 baselines across price-only/IV-only/no-Greek/full feature
+variants; train/calibration separation, immutable prediction artifacts before
+offline target joins, quantile/pinball daily equal-asset metrics, moving-block
+paired bootstrap with sensitivity and Holm correction, forecast contract
+validation, and INCONCLUSIVE reporting when evaluation days are insufficient.
+
+```bash
+python -m mjepa.cli labels build --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli train baseline --config configs/v1.json --fold D1 --synthetic --model all
+python -m mjepa.cli evaluate --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_labels.py tests/unit/test_metrics.py tests/unit/test_bootstrap.py tests/integration/test_baseline.py
+pytest -q
+```
+
+Labels are written under ignored `data/labels/<fold>_synthetic/`; model
+predictions/manifests and evaluation reports under ignored
+`artifacts/<fold>_baseline_synthetic/`. Synthetic D1 has only 19 evaluation
+sessions, below the pre-registered 60-session minimum, so the report is
+explicitly `INCONCLUSIVE` with `scientific_pass=false`; no synthetic result is
+presented as scientific validation. Fold `F` remains sealed and blocked.
+Real-data label/baseline/evaluation paths require written rights and are not
+authorized.

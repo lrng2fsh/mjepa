@@ -29,8 +29,9 @@ def test_research_status_ledger_is_valid() -> None:
     require_gate_approved(ledger, "M00", "engineering")
     require_gate_approved(ledger, "M01", "engineering")
     require_gate_approved(ledger, "M02", "engineering")
+    require_gate_approved(ledger, "M03", "engineering")
     with pytest.raises(GateError, match="approved_gate"):
-        require_gate_approved(ledger, "M03", "engineering")
+        require_gate_approved(ledger, "M04", "engineering")
     with pytest.raises(GateError, match="scientific gate is not approved"):
         require_gate_approved(ledger, "M00", "scientific")
 

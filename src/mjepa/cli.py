@@ -103,6 +103,26 @@ def build_parser() -> argparse.ArgumentParser:
     faudit.add_argument("--config", required=True)
     faudit.add_argument("--fold", default="D1")
     faudit.add_argument("--synthetic", action="store_true")
+
+    labels = subparsers.add_parser("labels", help="forward label tables")
+    labels_sub = labels.add_subparsers(dest="labels_command", required=True)
+    lbuild = labels_sub.add_parser("build", help="build separate label table")
+    lbuild.add_argument("--config", required=True)
+    lbuild.add_argument("--fold", default="D1")
+    lbuild.add_argument("--synthetic", action="store_true")
+
+    train = subparsers.add_parser("train", help="baseline/model training")
+    train_sub = train.add_subparsers(dest="train_command", required=True)
+    baseline = train_sub.add_parser("baseline", help="fit deterministic B0/B1/B2 baselines")
+    baseline.add_argument("--config", required=True)
+    baseline.add_argument("--fold", default="D1")
+    baseline.add_argument("--synthetic", action="store_true")
+    baseline.add_argument("--model", default="all")
+
+    evaluate = subparsers.add_parser("evaluate", help="offline baseline evaluation")
+    evaluate.add_argument("--config", required=True)
+    evaluate.add_argument("--fold", default="D1")
+    evaluate.add_argument("--synthetic", action="store_true")
     return parser
 
 
@@ -386,6 +406,44 @@ def _cmd_features_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_labels_build(args: argparse.Namespace) -> int:
+    from .features.labels import build_labels
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        build_labels(config, fold_id=str(args.fold), synthetic=synthetic)
+    )
+    return 0
+
+
+def _cmd_train_baseline(args: argparse.Namespace) -> int:
+    from .models.baselines import train_baselines
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = train_baselines(
+        config,
+        fold_id=str(args.fold),
+        models=str(args.model),
+        synthetic=synthetic,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_evaluate(args: argparse.Namespace) -> int:
+    from .evaluation.walkforward import evaluate_baselines
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    report = evaluate_baselines(
+        config, fold_id=str(args.fold), synthetic=synthetic
+    )
+    _emit_json(report)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning documented process exit codes."""
 
@@ -412,6 +470,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_features_build(args)
         if args.command == "features" and args.features_command == "audit":
             return _cmd_features_audit(args)
+        if args.command == "labels" and args.labels_command == "build":
+            return _cmd_labels_build(args)
+        if args.command == "train" and args.train_command == "baseline":
+            return _cmd_train_baseline(args)
+        if args.command == "evaluate":
+            return _cmd_evaluate(args)
         raise ConfigError(f"unsupported command: {args.command}")
     except MjepaError as exc:
         print(f"error [{exc.error_name}]: {exc}", file=sys.stderr)

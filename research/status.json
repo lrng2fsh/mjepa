@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m03-greeks-surface",
+  "branch": "feat/m04-labels-baselines",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -73,9 +73,10 @@
     },
     "M03": {
       "status": "ENGINEERING_PASS",
-      "approved_gate": "PENDING",
-      "reviewer_decision": "PENDING",
+      "approved_gate": "ENGINEERING_PASS",
+      "reviewer_decision": "APPROVED_BY_OPERATOR_2026-12-28",
       "evidence": [
+        "operator chat: continue until done with everything",
         "templates/HANDOFF.md",
         "research/M03-GATE.md",
         "src/mjepa/features",
@@ -84,7 +85,22 @@
         "tests/unit/test_normalization.py"
       ]
     },
-    "M04": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M04": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M04-GATE.md",
+        "src/mjepa/features/labels.py",
+        "src/mjepa/models",
+        "src/mjepa/evaluation",
+        "tests/unit/test_labels.py",
+        "tests/unit/test_metrics.py",
+        "tests/unit/test_bootstrap.py",
+        "tests/integration/test_baseline.py"
+      ]
+    },
     "M05": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M06": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M07": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},

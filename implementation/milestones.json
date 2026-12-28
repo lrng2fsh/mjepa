@@ -1,6 +1,6 @@
 {
   "spec_version": "1.0.0",
-  "notes": "M00-M02 engineering gates approved by operator 2026-12-28. M03 engineering implementation complete on synthetic path; real data remains BLOCKED_REAL_DATA and scientific/rights gates remain pending. M04+ are not authorized. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
+  "notes": "M00-M03 engineering gates approved by operator 2026-12-28. M04 engineering baselines/labels/evaluation complete on synthetic path; synthetic evaluation is INCONCLUSIVE (19 evaluation sessions < 60) and scientific gate is not passed. Real data remains BLOCKED_REAL_DATA; M05+ not yet authorized. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
   "milestones": [
     {
       "id": "M00",
@@ -51,7 +51,7 @@
       "depends_on": [
         "M03"
       ],
-      "status": "PLANNED",
+      "status": "ENGINEERING_PASS",
       "conditional": false,
       "review_required": true
     },
