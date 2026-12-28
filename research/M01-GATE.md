@@ -1,0 +1,14 @@
+# Gate review — M01 (proposed engineering/rights-path gate)
+
+Gate/milestone: M01 data licensing, provider capabilities and bounded pilot
+Engineering pass? Actual commands/logs: Proposed PASS for synthetic/mock engineering scope; see `templates/HANDOFF.md` for actual command output summaries. `pytest -q` = 66 passed, 0 failed, 0 skipped; targeted `tests/unit/test_rights.py tests/integration/test_provider_mock.py` = 14 passed; `ruff check .` = All checks passed; `mypy src/mjepa` = Success: no issues found in 16 source files; spec validator PASS; provider capabilities synthetic + theta dry-run exit 0.
+Real data authorized? Evidence: No — `configs/data_rights.json` status `BLOCKED_REAL_DATA`; `templates/DATA-RIGHTS.md` has no written vendor confirmation and all real-data permissions default false/unknown. No live /v3 calls, no terminal query, no provider credentials, no paid action.
+Scientific status (not applicable / negative / inconclusive / pass): Not applicable/blocked for real research — synthetic/mock engineering only; actual research gate requires written rights, confirmed stock/options route capability and a measured 20-session pilot, which have not been obtained.
+Preregistered criteria and measured result with confidence intervals: M01 engineering acceptance: synthetic plan/response and forbidden real path tested; missing/expired scope blocks; retry cap; parser strictness; no real calls in CI. All tested locally; no coverage from real data claimed.
+Coverage by asset/day and exclusions: Synthetic provider capabilities expose local fixture capabilities for SYN_A/SYN_B/SYN_C; Theta v3 dry-run plans one asset/day/endpoint within pre-registered date bounds (2024-01-01..2025-12-31) and loopback URL only. Real coverage: none.
+Comparator, seeds, sample counts, trial count, costs: Mock fixtures are fabricated (`TESTA`, no licensed samples); no real requests; spend $0; request cap=100, concurrency=1, byte/time quotas tested.
+Causality, embargo, train-only fit checks: Not applicable to M01 provider planning; request planner enforces date/expiry bounds and plan-only mode; no model fitting or ingestion performed. Rights expiry denies at current injected clock.
+Calibrated? Economic sensitivity? (if applicable): Not applicable; no forecasts or economic evaluation in M01.
+Unresolved limitations: Independent reviewer approval required; no written vendor/operator rights confirmation; actual Theta Terminal endpoint version/entitlement/CSV behavior remains unverified until an approved probe; stock/index entitlement is separate and unverified; real-data research path blocks at execute before transport. M02+ not authorized.
+Reviewer's disposition: PENDING / APPROVE / REJECT / BLOCK / DEFER (reviewer to complete)
+Approved next scope: None until explicit M01 engineering/rights gate approval; M02 requires M01 engineering approval and real data only after rights gate.

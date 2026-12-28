@@ -1,13 +1,17 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m00-bootstrap",
+  "branch": "feat/m01-provider-rights",
   "approved_gates": {
     "engineering": {
-      "status": "PENDING",
-      "approved_by": null,
-      "approved_at": null,
-      "evidence": []
+      "status": "APPROVED",
+      "approved_by": "operator",
+      "approved_at": "2026-12-28T00:00:00Z",
+      "evidence": [
+        "operator chat: Looks good continue",
+        "templates/HANDOFF.md",
+        "research/M00-GATE.md"
+      ]
     },
     "scientific": {
       "status": "PENDING",
@@ -25,16 +29,29 @@
   "milestones": {
     "M00": {
       "status": "ENGINEERING_PASS",
-      "approved_gate": "PENDING",
-      "reviewer_decision": "PENDING",
+      "approved_gate": "ENGINEERING_PASS",
+      "reviewer_decision": "APPROVED_BY_OPERATOR_2026-12-28",
       "evidence": [
+        "operator chat: Looks good continue",
         "templates/HANDOFF.md",
         "research/M00-GATE.md",
         "tests/fixtures/golden_synthetic_smoke.json",
         "research/dependencies.md"
       ]
     },
-    "M01": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M01": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M01-GATE.md",
+        "configs/data_rights.json",
+        "templates/DATA-RIGHTS.md",
+        "tests/unit/test_rights.py",
+        "tests/integration/test_provider_mock.py"
+      ]
+    },
     "M02": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M03": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M04": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},

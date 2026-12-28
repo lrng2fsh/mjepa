@@ -93,9 +93,35 @@ by Git. `doctor` performs no network access and reports torch availability
 without requiring a GPU wheel or driver change.
 
 CLI exit codes: `0` success, `2` config/validation error, `3` blocked/rights/
-budget/gate error, `4` runtime error. Only M00 commands (`doctor`, `config
-validate`, `synthetic generate`) are implemented; unknown/future commands fail
-rather than returning mock success. `research/status.json` records the branch
-and keeps engineering/scientific/rights approvals `PENDING` until an independent
-reviewer approves them. Fill `templates/HANDOFF.md` and stop at this gate; the
-next milestone is not authorized by engineering work alone.
+budget/gate error, `4` runtime error. Only implemented commands (`doctor`,
+`config validate`, `synthetic generate`, `providers capabilities`,
+`providers probe`) are available; unknown/future commands fail rather than
+returning mock success. `research/status.json` records the branch and gate
+approvals. Fill `templates/HANDOFF.md` and stop at each gate; the next milestone
+is not authorized by engineering work alone.
+
+## M01 — provider rights, capabilities and bounded probe (synthetic/mock path)
+
+M01 adds `src/mjepa/providers/{base,rights,theta_v3,synthetic,planner}.py`:
+strict rights manifests with permission intersection/expiry fail-closed checks,
+synthetic provider factory default, plan-only Theta Terminal v3 loopback URL
+builder with reviewed CSV fields, strict mock parser, bounded retry/429/quota
+logic, sanitized probe summaries and deletion dry-run by lineage. No real data
+or live provider calls are authorized by default: `configs/data_rights.json` is
+`BLOCKED_REAL_DATA` and `templates/DATA-RIGHTS.md` records all permissions as
+unknown until written vendor/operator confirmation exists.
+
+```bash
+python -m mjepa.cli providers capabilities --config configs/v1.json --provider synthetic
+python -m mjepa.cli providers probe --config configs/v1.json --provider theta_v3 --dry-run
+pytest -q tests/unit/test_rights.py tests/integration/test_provider_mock.py
+pytest -q
+```
+
+`providers probe --execute` requires `--approval-ref`, `limits.allow_real_data`
+in config and an approved, unexpired rights manifest with the required flags;
+without those it exits `3` before any transport/network access. Synthetic probe
+execution writes only a sanitized summary manifest under `artifacts/probes/`.
+The M01 research gate still requires written rights, verified stock/options
+route capability and a 20-session measured pilot; engineering success alone is
+not a real-data authorization or scientific result.

@@ -21,13 +21,16 @@ def test_research_status_ledger_is_valid() -> None:
     ledger = load_status_ledger(REPO_ROOT / "research" / "status.json")
     assert ledger["branch"]
     assert set(ledger["milestones"]) == {f"M{i:02d}" for i in range(16)}
-    assert ledger["approved_gates"]["engineering"]["status"] == "PENDING"
+    assert ledger["approved_gates"]["engineering"]["status"] == "APPROVED"
     assert ledger["approved_gates"]["scientific"]["status"] == "PENDING"
     assert ledger["approved_gates"]["rights"]["status"] == "PENDING"
     for entry in ledger["milestones"].values():
         assert entry["status"] in VALID_STATUSES
-    with pytest.raises(GateError):
-        require_gate_approved(ledger, "M00", "engineering")
+    require_gate_approved(ledger, "M00", "engineering")
+    with pytest.raises(GateError, match="approved_gate"):
+        require_gate_approved(ledger, "M01", "engineering")
+    with pytest.raises(GateError, match="scientific gate is not approved"):
+        require_gate_approved(ledger, "M00", "scientific")
 
 
 def test_ledger_update_round_trip(tmp_path: Path) -> None:
@@ -66,9 +69,11 @@ def test_ledger_update_round_trip(tmp_path: Path) -> None:
 def test_require_gate_approved_checks_milestone_specific_approval() -> None:
     ledger = load_status_ledger(REPO_ROOT / "research" / "status.json")
 
-    # A global engineering approval for M00 must not unlock another pending milestone.
+    # A global engineering approval must not unlock a milestone whose own gate is pending.
     global_only = copy.deepcopy(ledger)
     global_only["approved_gates"]["engineering"]["status"] = "APPROVED"
+    global_only["milestones"]["M00"]["approved_gate"] = "PENDING"
+    global_only["milestones"]["M01"]["approved_gate"] = "PENDING"
     with pytest.raises(GateError, match="approved_gate"):
         require_gate_approved(global_only, "M00", "engineering")
     with pytest.raises(GateError, match="approved_gate"):

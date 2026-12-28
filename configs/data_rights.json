@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "scope_id": "theta_v3-unapproved",
+  "provider": "theta_v3",
+  "status": "BLOCKED_REAL_DATA",
+  "permissions": {
+    "real_data": false,
+    "storage": false,
+    "train": false,
+    "derived": false,
+    "cloud": false,
+    "external": false,
+    "export": false
+  },
+  "owner": null,
+  "source": "ThetaData / Theta Terminal v3 (public documentation only)",
+  "terms_url": "https://www.thetadata.net/subscriber-agreement",
+  "terms_version": null,
+  "approval_reference": null,
+  "approved_by": null,
+  "approved_at": null,
+  "expires_at": null,
+  "storage_locations": [],
+  "third_parties": [],
+  "retention_action": "No real data, derived artifacts or probe payloads stored until written confirmation is recorded.",
+  "prohibited_operations": [
+    "real_data ingestion",
+    "persistent raw history storage",
+    "derived feature/weight retention",
+    "cloud transfer",
+    "external API transfer",
+    "export or redistribution"
+  ],
+  "notes": "Unapproved template. Operator/vendor written clarification is required before any real-data operation; synthetic/mock paths only."
+}

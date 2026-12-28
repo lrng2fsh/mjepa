@@ -10,5 +10,5 @@ Comparator, seeds, sample counts, trial count, costs: Synthetic seed 42 (`signal
 Causality, embargo, train-only fit checks: No model fitting/features yet. Synthetic causal rows have `available_ts <= event_ts`; leakage sentinel is separate future-only (`available_ts > decision_ts`) and asserted not in causal rows; OI is prior-session at session open. Chronological fold validation is checked by config validator.
 Calibrated? Economic sensitivity? (if applicable): Not applicable (no forecasts/calibration/economic test in M00).
 Unresolved limitations: Independent reviewer decision pending; Python pinned to 3.12.x; torch/GPU not installed (optional, CPU baseline); real-data rights gate not started (M01 blocked until approved).
-Reviewer's disposition: PENDING / APPROVE / REJECT / BLOCK / DEFER (reviewer to complete)
-Approved next scope: None until explicit M00 gate approval; do not start M01.
+Reviewer's disposition: APPROVED by operator on 2026-12-28 ("Looks good continue") for M00 engineering gate only; independent scientific/rights review not implied.
+Approved next scope: M01 engineering scope (synthetic/mock path only; real-data research gate remains BLOCKED_REAL_DATA).

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "scope_id": "mock-theta-v3-approved",
+  "provider": "theta_v3",
+  "status": "APPROVED",
+  "permissions": {
+    "real_data": true,
+    "storage": true,
+    "train": true,
+    "derived": true,
+    "cloud": false,
+    "external": false,
+    "export": false
+  },
+  "owner": "synthetic test fixture",
+  "source": "fabricated unit-test manifest (not a real rights approval)",
+  "terms_url": null,
+  "terms_version": null,
+  "approval_reference": "mock-approval-001",
+  "approved_by": "unit-test-fixture",
+  "approved_at": "2026-01-01T00:00:00Z",
+  "expires_at": "2099-12-31T23:59:59Z",
+  "storage_locations": ["local-test-tmp"],
+  "third_parties": [],
+  "retention_action": "delete temporary test outputs",
+  "prohibited_operations": ["cloud", "external", "export"],
+  "notes": "Fabricated test manifest; grants no real data permission."
+}

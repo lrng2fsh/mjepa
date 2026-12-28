@@ -50,6 +50,11 @@ Exact tested pins are in `pyproject.toml` and `requirements.lock`.
   normal dependency/ADR review.
 - No provider SDK, cloud client, brokerage client, paid API or Jev client is
   installed or imported.
+- M01 added no dependency: provider contracts, CSV parsing, retries, rights
+  checks and mock transports use Python stdlib plus existing packages. Theta
+  Terminal v3 route fields were reviewed from public documentation on
+  2026-12-28 (`docs/operations/*` / `openapiv3.yaml`), not from a live terminal
+  or licensed sample; synthetic/mock fixtures are fabricated.
 
 ## Reproducibility and rights notes
 
