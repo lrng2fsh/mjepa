@@ -58,3 +58,19 @@ mostly disappears. Previous reports remain archived under ignored
   0.674/0.680/0.675); D2 `B0_unconditional` uncalibrated.
 - Canonical ADR-002 gaps remain (availability timestamps, stock intraday OHLCV,
   second-order Greeks); this study is restricted option-derived only.
+
+## Prospective restricted v2 check: E5 (2026-12-28)
+
+The v2 feature/model iteration followed inspection of D1-D3/E4. Its new
+prospective restricted test was frozen and committed before E5 collection in
+`research/PROSPECTIVE-V2-E5.md` (`c148ed7`). The 64-session July–September 2026
+window was collected locally with 384/384 successful requests and zero file
+hash mismatches. After the embargo, E5 has 63 evaluation days and 11,529 rows.
+
+Ridge no-Greek improves over ridge price-only by 19.18% (`p=0.0001`), but its
+central-80% coverage is 0.742, below the frozen 0.75 minimum; the E5 primary
+criterion therefore fails. Calibrated GBR yields only +0.15% for the same
+option-feature comparison (`p=0.410`, exploratory Holm-adjusted `p=1.0`).
+Greek increments remain unsupported. No F data was collected or scored.
+The restricted v2 candidate remains unvalidated; retain the losing and
+inconclusive results and do not tune on E5.

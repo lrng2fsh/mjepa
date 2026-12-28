@@ -15,3 +15,28 @@
 - **Unresolved blockers:** D2 config fold has only 59 eval days after required embargo vs min 60 (requires new protocol/preregistration, not gate weakening); D3/E4 ridge calibration failures; H2 unsupported; with strong price-only log-vol baseline and calibrated GBR the option incremental H1 signal shrinks/does not pass; ADR-002 canonical gaps (provider availability timestamps, stock intraday OHLCV, second-order Greeks); E4 is exploratory post-F extension; independent scientific approval pending.
 - **Gate status proposed:** M07 remains `IN_PROGRESS` / gate `PENDING`; restricted study `INCONCLUSIVE`, `scientific_pass=false`; no F unlock, no promotion, no orders.
 - **Independent reviewer decision:** independent review completed (`research/REAL-DATA-REVIEW.md`); not approved for scientific gate. Next work requires resolving D2 day count protocol, D3 calibration, baseline/JEPA suite and ADR-002 canonical data gaps before any scientific claim.
+
+## Frozen E5 continuation (2026-12-28)
+
+- The v2 iteration was acknowledged as post-result exploratory. Commit `c148ed7`
+  fixed exploratory GBR labels and Holm use, required a clean tracked Git
+  worktree for real evaluation, added tests, and froze the separate E5 config
+  and protocol before collection (`research/PROSPECTIVE-V2-E5.md`).
+- E5 collection: 64 sessions, 384/384 local requests, zero failures, 1,422.43
+  seconds, 384/384 files present, zero manifest hash mismatches. The sealed F
+  window remains absent from the raw manifest. After embargo: 63 evaluation
+  days and 11,529 scored rows.
+- E5 ridge no-Greek versus ridge price-only: +19.18% pinball improvement,
+  95% relative CI +14.35% to +24.32%, `p=0.0001`; no-Greek coverage 0.742
+  fails the frozen [0.75, 0.85] band, so the primary E5 criterion fails.
+  Calibrated exploratory GBR option increment is +0.15%, `p=0.410`,
+  Holm-adjusted `p=1.0`; Greek increment unsupported. Full model raw loss
+  beats B1 baselines, but ridge variants remain uncalibrated.
+- Verification: `pytest -q` 198 passed (174.48 s), `ruff check .` passed,
+  `mypy src/mjepa` passed; E5 report hash recomputed successfully. E5 report
+  code revision is the frozen `c148ed7`, config SHA-256 is
+  `ba3d9f4470b44a694c041385611fa5865e6fece843a6dadd0c1da5ddde230c0d`.
+  Prior aggregates were archived locally under ignored
+  `artifacts/_archive_before_E5_20261228/` before the E5 walk-forward/report.
+- **Decision:** restricted v2 candidate remains unvalidated. Do not tune on
+  E5 or claim G0/G1/G2. ADR-002 gaps and independent review remain open.
