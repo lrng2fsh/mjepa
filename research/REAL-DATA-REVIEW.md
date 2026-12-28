@@ -19,6 +19,18 @@ correct, but the first `DEV_GATE_MET_PENDING_REVIEW` claim was not defensible.
 | MINOR | OI availability timestamp ignored. | OI rows are filtered to observed timestamp <= session open; empty pre-open OI fails closed. |
 | MINOR | Validation role unused / tests lacked scientific invariants. | Validation coverage is required and `validation_used_for_tuning=false`; tests cover F rejection, missing coverage, embargo, early-close, expiry exclusion, tamper fails closed. |
 
+## 2026 extension
+
+After the corrected D1-D3 run, the operator asked to add more days and test
+again. Because F (2025-07-01..2026-01-01) is sealed, 123 post-F 2026 H1
+sessions (2026-01-02..2026-06-30; 738 requests, 0 failures) were added and an
+exploratory fold E4 was configured (train/validation/calibration same as D3,
+evaluation 2026 H1, 122 days after embargo). E4: H1 +17.32% (p=0.0001) and H2
++3.36%, but B2 price-only/no-Greek/full coverage 0.640/0.688/0.710 marks them
+uncalibrated, so E4 gate is false; B1 persistence/EWMA beat B2 full. Overall
+remains INCONCLUSIVE (D2 59 days; primary gate pass count 1 of 4 required 2).
+F was not accessed.
+
 ## Corrected outcome (rerun on local raw data)
 
 - Status: `INCONCLUSIVE` / `INCONCLUSIVE_INSUFFICIENT_DAYS`; `dev_gate_met=false`;

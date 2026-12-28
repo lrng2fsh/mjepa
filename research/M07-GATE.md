@@ -23,3 +23,10 @@ Approved next scope: None; do not start M08+ or unlock F. Provide written data r
 - H2: +1.29% / -0.26% / -3.17% (unsupported). B1 EWMA beats B2 full in all folds; B1 persistence beats B2 full in D2/D3.
 - Calibration failures: D2 B0; D3 B0/B2_ridge_price_only/no_greek/full. ADR-002 canonical gaps remain (availability timestamps, stock intraday OHLCV, second-order Greeks).
 - Gate remains **not passed**; no scientific approval, no F unlock, no promotion.
+
+## Update 2026-12-28 ? post-F 2026 H1 extension E4
+
+- Added 123 post-F XNYS sessions (2026-01-02..2026-06-30; 738 requests, 0 failures), total 497 sessions / 2,911 final-pass requests; sealed F untouched.
+- Exploratory config fold E4 (train/val/cal same as D3; eval 2026 H1; 122 days after embargo, 22,326 eval rows).
+- E4: EVALUATED; H1 +17.32% (p=0.0001), H2 +3.36%, but B2 ridge models uncalibrated (coverage 0.640?0.710) so gate false; B1 persistence/EWMA beat B2 full.
+- Overall remains INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS; positive dev folds 1 of 4 (required 2); scientific_pass=false; F not accessed; no approval.

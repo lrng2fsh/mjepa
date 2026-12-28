@@ -149,7 +149,11 @@ def build_parser() -> argparse.ArgumentParser:
         "walkforward", help="synthetic rehearsal / rights-gated walk-forward"
     )
     wf.add_argument("--config", required=True)
-    wf.add_argument("--folds", default="D1,D2,D3")
+    wf.add_argument(
+        "--folds",
+        default=None,
+        help="comma-separated fold ids; default all configured non-sealed folds",
+    )
     wf.add_argument("--synthetic", action="store_true")
     report = research_sub.add_parser("report", help="development or final report")
     report.add_argument("--config", required=True)
@@ -166,7 +170,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rreal.add_argument("--config", required=True)
     rreal.add_argument("--raw-root", default="data/real_research_raw")
-    rreal.add_argument("--folds", default="D1,D2,D3")
+    rreal.add_argument(
+        "--folds",
+        default=None,
+        help="comma-separated fold ids; default all configured non-sealed folds",
+    )
 
     world = subparsers.add_parser("world", help="synthetic residual scenario library")
     world_sub = world.add_subparsers(dest="world_command", required=True)
@@ -624,9 +632,18 @@ def _cmd_research_walkforward(args: argparse.Namespace) -> int:
 
     config = load_config(Path(args.config))
     synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    folds = args.folds
+    if folds is None:
+        evaluation = config.raw["evaluation"]
+        sealed = str(evaluation["sealed_holdout"])  # type: ignore[index]
+        folds = ",".join(
+            str(item["id"])
+            for item in evaluation["folds"]  # type: ignore[index]
+            if str(item["id"]) != sealed
+        )
     result = run_synthetic_walkforward(
         config,
-        folds=str(args.folds),
+        folds=str(folds),
         synthetic=synthetic,
     )
     _emit_json(result)
@@ -673,7 +690,7 @@ def _cmd_research_real_pilot(args: argparse.Namespace) -> int:
         run_real_pilot(
             config,
             raw_root=str(args.raw_root),
-            folds=str(args.folds),
+            folds=None if args.folds is None else str(args.folds),
         )
     )
     return 0

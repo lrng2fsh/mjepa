@@ -147,6 +147,7 @@
         "tests/scientific/test_holdout_guard.py",
         "tests/scientific/test_paired_cohort.py",
         "tests/unit/test_real_research.py",
+        "artifacts/real_research/E4_evaluation.json",
         "artifacts/real_research/pilot_report.json",
         "artifacts/research/walkforward_real.json",
         "artifacts/research/development_report.json"

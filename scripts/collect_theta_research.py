@@ -186,9 +186,15 @@ def main() -> int:
     start = date.fromisoformat(str(args.start))
     end = date.fromisoformat(str(args.end))
     sessions = trading_sessions(start, end)
-    # Exclude end date (trading_sessions is inclusive) and sealed-holdout range.
+    # Exclude end date (trading_sessions is inclusive) and the sealed-holdout
+    # window F = [2025-07-01, 2026-01-01). New extended dates after F are allowed.
     sealed_start = date.fromisoformat("2025-07-01")
-    sessions = [session for session in sessions if session < end and session < sealed_start]
+    sealed_end = date.fromisoformat("2026-01-01")
+    sessions = [
+        session
+        for session in sessions
+        if session < end and not (sealed_start <= session < sealed_end)
+    ]
     assets = ("SPY", "QQQ", "NVDA")
     # The first-order Greek response carries bid/ask identical to the quote
     # endpoint on overlapping keys; one greeks request per asset/day is enough.

@@ -914,14 +914,25 @@ def run_real_pilot(
     config: LoadedConfig,
     *,
     raw_root: str | Path = "data/real_research_raw",
-    folds: Sequence[str] | str = "D1,D2,D3",
+    folds: Sequence[str] | str | None = None,
     assets: tuple[str, ...] = ("SPY", "QQQ", "NVDA"),
 ) -> dict[str, Any]:
-    fold_ids = (
-        [item.strip() for item in folds.split(",") if item.strip()]
-        if isinstance(folds, str)
-        else [str(item).strip() for item in folds if str(item).strip()]
-    )
+    if folds is None:
+        raw_cfg = config_raw(config)
+        evaluation_cfg = raw_cfg["evaluation"]
+        assert isinstance(evaluation_cfg, Mapping)
+        sealed = str(evaluation_cfg.get("sealed_holdout", "F"))
+        fold_ids = [
+            str(item["id"])
+            for item in evaluation_cfg["folds"]
+            if isinstance(item, Mapping) and str(item.get("id")) != sealed
+        ]
+    else:
+        fold_ids = (
+            [item.strip() for item in folds.split(",") if item.strip()]
+            if isinstance(folds, str)
+            else [str(item).strip() for item in folds if str(item).strip()]
+        )
     if not fold_ids:
         raise ConfigError("at least one fold is required")
     specs = _fold_specs(config, fold_ids)

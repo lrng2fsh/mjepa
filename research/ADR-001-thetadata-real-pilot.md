@@ -7,22 +7,24 @@ Author: implementation agent (operator authorized local investigation/probe).
 ## Execution update 2026-12-28
 
 After explicit operator instruction in chat to fetch the necessary data, remove
-blocking request gates and run the required evaluations, 374 XNYS sessions
-(2024-01-02..2025-06-30) were collected locally for SPY/QQQ/NVDA (2,173
-final-pass requests, 0 failures; `max_pilot_requests=5000`, concurrency 5,
-ignored raw files under `data/real_research_raw/`). First-order Greeks were
-fetched with `strike_range=2` (4 near-ATM strikes) and Greek bid/ask used for
-quote fields; stock intraday OHLC and second-order Greeks remain unavailable
-under the current subscriptions. After independent review corrections (XNYS open/close filtering of early-close
-rows, configured one-session embargo, same-session expiry exclusion, pre-open
-OI filtering, per-asset B0/B1, B1 EWMA, calibration and primary-H1 significance
-gates, provenance-hash verification), restricted D1/D2/D3 evaluations have
-63/59/61 evaluation days and report **INCONCLUSIVE /
-INCONCLUSIVE_INSUFFICIENT_DAYS** (`dev_gate_met=false`, `scientific_pass=false`):
-D2 falls to 59 days after embargo (<60); D3 primary ridge intervals are
-uncalibrated; H1 quotes/IV increment is ~20% but only D1 passes the calibrated
-gate; H2 Greek increment is unsupported; B1 EWMA beats B2 full in all folds.
-Canonical G0 gaps in ADR-002 remain open; sealed holdout F was not accessed and
+blocking request gates and run the required evaluations, 497 XNYS sessions
+(2024-01-02..2026-06-30) were collected locally for SPY/QQQ/NVDA (374 dev
+sessions + 123 post-F 2026 H1 sessions; 2,911 final-pass requests, 0 failures;
+`max_pilot_requests=5000`, concurrency 5, ignored raw files under
+`data/real_research_raw/`). First-order Greeks were fetched with
+`strike_range=2` (4 near-ATM strikes) and Greek bid/ask used for quote fields;
+stock intraday OHLC and second-order Greeks remain unavailable under the current
+subscriptions. After independent review corrections (XNYS open/close filtering
+of early-close rows, configured one-session embargo, same-session expiry
+exclusion, pre-open OI filtering, per-asset B0/B1, B1 EWMA, calibration and
+primary-H1 significance gates, provenance-hash verification), restricted
+D1/D2/D3/E4 evaluations have 63/59/61/122 evaluation days and report
+**INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS** (`dev_gate_met=false`,
+`scientific_pass=false`): D2 falls to 59 days after embargo (<60); D3 and E4
+primary ridge intervals are uncalibrated; H1 quotes/IV increment is +17% to
++23% but only D1 passes the calibrated/sufficient gate (1 of 4); H2 Greek
+increment is unsupported; B1 EWMA beats B2 full in all folds. Canonical G0 gaps
+in ADR-002 remain open; sealed holdout F was not accessed and
 cloud/external/export/orders remain prohibited.
 
 ## Decision recorded 2026-12-28
