@@ -1,7 +1,31 @@
-# ADR-001 — ThetaData local real-data access and bounded pilot (PROPOSED)
+# ADR-001 — ThetaData local real-data access and bounded pilot (ACCEPTED: ENGINEERING PATH)
 
-Status: **PROPOSED** (not accepted; no real-data gate claimed). Date: 2026-12-28
+Status: **ACCEPTED FOR ENGINEERING, BLOCKED FOR REAL-DATA EXECUTION**. Date: 2026-12-28
 Author: implementation agent (operator authorized local investigation/probe).
+
+## Decision recorded 2026-12-28
+
+The operator approved resolving ADR-001 in chat ("Ok resolved adr-001 then").
+Adopt alternative B: a guarded direct ThetaData SDK adapter for a bounded,
+local SPY/QQQ/NVDA 20-session options pilot. Keep the existing synthetic-only
+configuration and tests as the default. Add a separate explicit real-data
+profile and rights scope; never infer permission from an installed SDK or a
+working subscription.
+
+The pilot uses quote/Greek/OI data within verified options entitlements. Stock
+5-minute OHLC is unavailable under the observed subscription. An adapter may
+expose option-Greek `underlying_price` as an explicitly sourced point-in-time
+price observation for coverage analysis; it must not label that value as OHLC,
+invent volume, or use it to satisfy any bar-dependent gate without a separate
+approved protocol. No subscription upgrade or paid action is approved.
+
+This decision authorizes mock-tested adapter, schema, rights, quota and audit
+engineering. **It does not approve further live requests, real-data ingestion,
+retention, training, or G0.** Those remain blocked until written vendor terms
+cover local storage and derived artifacts, the applicable entitlement and
+retention rules are recorded in the rights manifest, and the operator approves
+the specific bounded execution plan. Cloud, external transfer, export, orders,
+and sealed-holdout unlock remain prohibited.
 
 ## Context and conflict
 
@@ -38,9 +62,9 @@ Author: implementation agent (operator authorized local investigation/probe).
   Existing vendor written terms/retention confirmation is not on file,
   although operator authorized local investigation/probe in chat.
 
-## Decision requested
+## Accepted implementation scope
 
-Approve a narrowly scoped **local real-data pilot** and its engineering path:
+Implement the selected **local real-data pilot** engineering path:
 1. Keep synthetic defaults/tests intact; add an explicit operator-approved
    real-data configuration/physical path (or separate local runner) rather
    than silently flipping M00 safety defaults.
@@ -106,7 +130,7 @@ do not reuse synthetic outputs or unlock F.
 
 ## Reviewer approval and date
 
-PENDING — operator/system approval, vendor rights terms confirmation, and
-independent review required. This ADR records the access findings and proposed
-path; it does not itself approve real-data execution or change the MJEPA
-`BLOCKED_REAL_DATA` default.
+Operator approved the engineering path in chat on 2026-12-28 ("Ok resolved
+adr-001 then"). Vendor rights terms confirmation, a real-data execution
+approval, and independent rights review remain pending. This ADR does not
+change the MJEPA `BLOCKED_REAL_DATA` default or claim G0.
