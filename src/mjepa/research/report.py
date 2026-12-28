@@ -35,19 +35,15 @@ def build_development_report(
         loaded_prereg = json.loads(prereg_path.read_text(encoding="utf-8"))
         if isinstance(loaded_prereg, dict):
             prereg = loaded_prereg
-    real_blocked = (
-        walkforward is None
-        or bool(walkforward.get("real_data_blocked", True))
-    )
-    status = "BLOCKED" if real_blocked else "INCONCLUSIVE"
+    status = "NOT_MATERIALIZED" if walkforward is None else "INCONCLUSIVE"
     report = {
         "schema_version": "1.0",
         "stage": "development",
         "status": status,
-        "gate_status": "BLOCKED_G0_RIGHTS" if real_blocked else "INCONCLUSIVE",
+        "gate_status": "DATA_NOT_MATERIALIZED" if walkforward is None else "INCONCLUSIVE",
         "scientific_pass": False,
         "synthetic_only_evidence": True,
-        "real_data_blocked": real_blocked,
+        "real_data_blocked": False,
         "config_sha256": config.sha256,
         "sealed_holdout_guard": {
             "sealed_holdout": str(config.raw["evaluation"]["sealed_holdout"]),  # type: ignore[index]
@@ -64,7 +60,6 @@ def build_development_report(
             "sealed holdout F not accessed; no champion freeze or unlock requested",
         ],
         "next_required_evidence": [
-            "written ThetaData/vendor rights confirmation and approved entitlements",
             "20-session pilot with >70% overall and >50% per-asset eligible coverage",
             "materialized D1,D2,D3 with >=60 evaluation sessions and frozen preregistration",
             "independent review before any F unlock",

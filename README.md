@@ -103,13 +103,15 @@ is not authorized by engineering work alone.
 ## M01 — provider rights, capabilities and bounded probe (synthetic/mock path)
 
 M01 adds `src/mjepa/providers/{base,rights,theta_v3,synthetic,planner}.py`:
-strict rights manifests with permission intersection/expiry fail-closed checks,
-synthetic provider factory default, plan-only Theta Terminal v3 loopback URL
-builder with reviewed CSV fields, strict mock parser, bounded retry/429/quota
-logic, sanitized probe summaries and deletion dry-run by lineage. No real data
-or live provider calls are authorized by default: `configs/data_rights.json` is
-`BLOCKED_REAL_DATA` and `templates/DATA-RIGHTS.md` records all permissions as
-unknown until written vendor/operator confirmation exists.
+rights manifest parsing/intersection utilities retained for lineage and
+audits (operational entitlement gating is not enforced on the current research
+branch), synthetic provider factory default, plan-only Theta Terminal v3
+loopback URL builder with reviewed CSV fields, strict mock parser, bounded
+retry/429/quota logic, sanitized probe summaries and deletion dry-run by
+lineage. `configs/v1.json` remains synthetic-only; `configs/real_research.json`
+is the explicit real-research profile and `configs/data_rights_operator.json`
+records the operator-attested local scope. Cloud/external transfer, export,
+orders and sealed-holdout unlock remain prohibited.
 
 ```bash
 python -m mjepa.cli providers capabilities --config configs/v1.json --provider synthetic
@@ -118,13 +120,13 @@ pytest -q tests/unit/test_rights.py tests/integration/test_provider_mock.py
 pytest -q
 ```
 
-`providers probe --execute` requires `--approval-ref`, `limits.allow_real_data`
-in config and an approved, unexpired rights manifest with the required flags;
-without those it exits `3` before any transport/network access. Synthetic probe
-execution writes only a sanitized summary manifest under `artifacts/probes/`.
-The M01 research gate still requires written rights, verified stock/options
-route capability and a 20-session measured pilot; engineering success alone is
-not a real-data authorization or scientific result.
+`providers probe --execute` runs only after the caller chooses the explicit
+config/profile and provider; entitlement gates are no longer enforced in the
+provider path, while request/quota/response validation and sanitized summary
+manifests under `artifacts/probes/` remain. The M01 research gate still requires
+point-in-time coverage evidence and a 20-session measured pilot; engineering
+success alone is not a scientific result. Use `configs/real_research.json` only
+within the operator-attested local storage/research scope.
 
 ## M02 — canonical data, as-of snapshots and chronological splits (synthetic path)
 
@@ -285,10 +287,11 @@ cap, exact-common-day paired cohort comparison preserving losing cases,
 Holm/sequential gate helpers, sealed-holdout guards, a synthetic-only
 walk-forward rehearsal report that records missing folds explicitly, and a
 development report that refuses final/sealed scoring while F is locked.
-Because `configs/data_rights.json` is `BLOCKED_REAL_DATA` and no real G0 pilot
-exists, the development status is explicitly **BLOCKED** (`BLOCKED_G0_RIGHTS`),
-with `scientific_pass=false`; synthetic D1 evaluation is `INCONCLUSIVE` (19
-sessions < 60) and D2/D3 are `NOT_MATERIALIZED`, never invented.
+Because no materialized real G0 pilot exists, synthetic walk-forward reports
+are **BLOCKED** (`SYNTHETIC_REHEARSAL_INCOMPLETE`) and development reports are
+**INCONCLUSIVE**/`NOT_MATERIALIZED` with `scientific_pass=false`; synthetic D1
+evaluation is `INCONCLUSIVE` (19 sessions < 60) and D2/D3 are
+`NOT_MATERIALIZED`, never invented.
 
 ```bash
 python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run
@@ -324,14 +327,16 @@ pytest -q
 
 The SQLite database lives under ignored `artifacts/registry/`. Completed
 evidence is not edited; promotions require independent approval and valid
-artifact checksums; rights expiration disables pointer load.
+artifact checksums. Rights scope lineage is retained, while entitlement gating
+is not enforced on the current research branch.
 
 ## M13 — read-only localhost API and offline Studio report
 
 M13 adds `src/mjepa/api.py` and `src/mjepa/studio.py`: a read-only localhost
 HTTP API with versioned health/models/forecast/forecast-batch/experiments
-routes, contract validation, request IDs, sanitized errors, rights denial
-default, batch limit 100, disabled decision endpoint, localhost-only binding
+routes, contract validation, request IDs, sanitized errors, synthetic/real
+record separation by API mode, batch limit 100, disabled decision endpoint,
+localhost-only binding
 and optional environment bearer token. Forecast artifacts are immutable JSON
 files under ignored `artifacts/forecasts/`; no future actuals or restricted
 payloads are served. `studio report` creates truthful offline Markdown/HTML
@@ -346,7 +351,7 @@ pytest -q
 ```
 
 Reports/manifests are written under ignored `artifacts/reports/`. The API and
-report never bypass rights, registry approvals, or sealed-holdout guards.
+report never bypass registry approvals or sealed-holdout guards.
 
 ## M11 — optional decision adapter (local + mock-only, no live calls)
 
@@ -498,14 +503,15 @@ pytest -q
 `src/mjepa/providers/theta_sdk.py` provides an offline request planner and an
 injected-client adapter for the proposed SPY/QQQ/NVDA options pilot. It calls
 only the SDK quote, first-order Greek, and open-interest methods at a 5-minute
-interval where applicable. The adapter checks the configured real-data flag,
-rights scope, written terms reference, separate execution approval reference,
-request hash, and request/byte/time quotas before returning raw in-memory rows.
+interval where applicable. The adapter retains the request scope for lineage
+and checks request hash plus request/byte/time quotas before returning raw
+in-memory rows; entitlement gates are not enforced on the current branch.
 Returned rows are **not canonical data** and are not written to disk. No SDK
 dependency is installed or imported by default, and no CLI path can trigger
 live calls. The 20-session, three-asset, three-capability plan would require
 180 requests, exceeding the current 100-request cap; a staged or separately
 approved cap is required. The SDK controls response completion internally, so
 this adapter cannot guarantee a hard in-flight time or memory cutoff. Real
-collection, canonical mapping, and G0 remain blocked pending the ADR rights
-evidence and a specific execution plan.
+collection, canonical mapping and G0 remain separate work: the one-day local
+probe is structural only and cannot establish a decision-ready canonical
+dataset (see `research/ADR-002-real-data-canonical-gaps.md`).

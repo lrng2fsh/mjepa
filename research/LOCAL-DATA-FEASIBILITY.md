@@ -30,13 +30,15 @@ full-session usable coverage, feature validity, or predictive value.
 This inventory is reproducible with:
 
 ```powershell
-python -m mjepa.data.theta_probe_audit --probe-root data/real_pilot_probe --rights configs/data_rights_operator.json --scope-id theta_v3-operator-authorized-local-2026-12-28
+python -m mjepa.data.theta_probe_audit --probe-root data/real_pilot_probe --scope-id theta_v3-operator-authorized-local-2026-12-28
 ```
 
 The audit verifies each raw file against its ignored manifest hash, checks
-rights scope and expiry, and prints aggregate counts only. It explicitly marks
-rows ineligible for decisions because provider publication/availability time
-has not been established. The first-order Greek response also lacks gamma,
+the recorded manifest scope id, and prints aggregate counts only. Entitlement
+gates are not enforced in the current research branch; the operator-attested
+scope remains recorded in `configs/data_rights_operator.json` for lineage. The
+audit explicitly marks rows ineligible for decisions because provider
+publication/availability time has not been established. The first-order Greek response also lacks gamma,
 rate and dividend yield required by the canonical Greek schema, so the probe
 cannot be silently coerced into that schema. See
 `research/ADR-002-real-data-canonical-gaps.md` for the resulting design choice.

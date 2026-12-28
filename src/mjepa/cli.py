@@ -281,6 +281,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 def _cmd_config_validate(args: argparse.Namespace) -> int:
     config = load_config(Path(args.config))
+    limits = config.raw["limits"]
+    assert isinstance(limits, dict)
     _emit_json(
         {
             "status": "valid",
@@ -288,14 +290,15 @@ def _cmd_config_validate(args: argparse.Namespace) -> int:
             "root": str(config.root),
             "spec_version": config.raw["spec_version"],
             "mode": config.raw["mode"],
+            "provider": config.raw["data"]["provider"],  # type: ignore[index]
             "sha256": config.sha256,
             "data_dir": str(config.data_dir),
             "artifact_dir": str(config.artifact_dir),
-            "synthetic": True,
+            "synthetic": config.raw["mode"] == "synthetic",
             "external_permissions": {
-                "real_data": False,
-                "cloud": False,
-                "external_decisions": False,
+                "real_data": bool(limits["allow_real_data"]),
+                "cloud": bool(limits["allow_cloud"]),
+                "external_decisions": bool(limits["allow_external_decisions"]),
             },
         }
     )
@@ -405,24 +408,12 @@ def _cmd_providers_probe(args: argparse.Namespace) -> int:
             }
         )
         return 0
-    if not args.approval_ref or not str(args.approval_ref).strip():
-        raise ProviderRightsError("--execute requires explicit --approval-ref")
-    if provider.synthetic:
-        batch = provider.fetch(plan)
-    else:
-        batch = provider.fetch(
-            plan,
-            approval_reference=str(args.approval_ref),
-        )
+    batch = provider.fetch(plan)
     summary = summarize_raw_batch(batch)
-    persist = provider.synthetic or rights.allows("storage", provider=provider.name)
-    persisted = False
-    manifest_path: Path | None = None
-    if persist:
-        probes_dir = config.artifact_dir / "probes"
-        manifest_path = probes_dir / f"{plan.request_hash[:16]}.json"
-        atomic_write_json(manifest_path, summary, canonical=False)
-        persisted = True
+    probes_dir = config.artifact_dir / "probes"
+    manifest_path = probes_dir / f"{plan.request_hash[:16]}.json"
+    atomic_write_json(manifest_path, summary, canonical=False)
+    persisted = True
     manifest_payload: dict[str, Any] = {
         "status": "executed",
         "dry_run": False,
@@ -434,8 +425,7 @@ def _cmd_providers_probe(args: argparse.Namespace) -> int:
         "sanitized": True,
         "persisted": persisted,
     }
-    if manifest_path is not None and persisted:
-        manifest_payload["manifest_path"] = str(manifest_path)
+    manifest_payload["manifest_path"] = str(manifest_path)
     _emit_json(manifest_payload)
     return 0
 

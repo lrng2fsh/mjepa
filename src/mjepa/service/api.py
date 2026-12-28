@@ -41,36 +41,6 @@ def _error_payload(
     }
 
 
-def _rights_allowed(config: LoadedConfig, scope_id: str, synthetic: bool) -> bool:
-    if synthetic or scope_id == "synthetic-local":
-        return True
-    rights_path = config.root / "configs" / "data_rights.json"
-    if not rights_path.is_file():
-        return False
-    try:
-        payload = json.loads(rights_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    if not isinstance(payload, Mapping):
-        return False
-    if payload.get("status") not in {"APPROVED", "ACTIVE", "RIGHTS_APPROVED"}:
-        return False
-    permissions = payload.get("permissions")
-    if not isinstance(permissions, Mapping) or not bool(permissions.get("real_data")):
-        return False
-    expires = payload.get("expires_at")
-    if expires is not None:
-        if not isinstance(expires, str):
-            return False
-        try:
-            expiry = datetime.fromisoformat(expires.replace("Z", "+00:00"))
-        except ValueError:
-            return False
-        if expiry.tzinfo is None or expiry <= datetime.now(UTC):
-            return False
-    return True
-
-
 class ForecastStore:
     """Immutable JSON forecast artifacts under ignored artifacts/forecasts/."""
 
@@ -87,12 +57,6 @@ class ForecastStore:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 validated = validate_forecast_record(raw)
             except (OSError, json.JSONDecodeError, ValidationError):
-                continue
-            if raw.get("synthetic") is not True and not _rights_allowed(
-                self.config,
-                str(validated["rights_scope_id"]),
-                bool(validated["synthetic"]),
-            ):
                 continue
             validated["_artifact_path"] = str(path)
             validated["_artifact_sha256"] = sha256_file(path)
@@ -117,7 +81,10 @@ class ResearchAPI:
             return {"runs": [], "champion_pointers": []}
 
     def _records(self) -> list[dict[str, Any]]:
-        return self.store.load_records()
+        return [
+            record for record in self.store.load_records()
+            if bool(record["synthetic"]) == self.synthetic
+        ]
 
     def health(self) -> tuple[int, dict[str, Any]]:
         records = self._records()
@@ -133,15 +100,7 @@ class ResearchAPI:
             }
         model_ids = sorted({str(record["model_id"]) for record in records})
         ready = bool(records) or bool(pointers)
-        rights_path = self.config.root / "configs" / "data_rights.json"
-        data_status = "BLOCKED_REAL_DATA"
-        if rights_path.is_file():
-            try:
-                rights = json.loads(rights_path.read_text(encoding="utf-8"))
-                if isinstance(rights, Mapping):
-                    data_status = str(rights.get("status", data_status))
-            except (OSError, json.JSONDecodeError):
-                pass
+        data_status = "NOT_ENFORCED"
         payload = {
             "schema_version": API_SCHEMA_VERSION,
             "request_id": uuid.uuid4().hex,
@@ -155,7 +114,6 @@ class ResearchAPI:
                 if records
                 else self.synthetic
             ),
-            "rights_default": "denied_real_without_approved_manifest",
             "credentials_exposed": False,
         }
         return (
@@ -231,12 +189,6 @@ class ResearchAPI:
             if model_id is not None and str(record["model_id"]) != model_id:
                 continue
             if horizon is not None and int(record["horizon_steps"]) != horizon:
-                continue
-            if not _rights_allowed(
-                self.config,
-                str(record["rights_scope_id"]),
-                bool(record["synthetic"]),
-            ):
                 continue
             record_as_of = _parse_iso(str(record["as_of"]))
             if latest:

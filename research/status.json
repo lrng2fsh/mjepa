@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m09-world-model",
+  "branch": "feat/remove-entitlement-gates",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",

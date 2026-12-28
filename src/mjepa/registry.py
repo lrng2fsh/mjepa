@@ -14,7 +14,6 @@ from typing import Any
 from .config import config_raw
 from .exceptions import ConfigError, GateError, ValidationError
 from .provenance import canonical_json_sha256, sha256_file
-from .providers.rights import RightsManifest
 from .types import LoadedConfig
 
 SCHEMA_VERSION = 1
@@ -154,7 +153,6 @@ class Registry:
         self.config = config
         self.root = config.artifact_dir / "registry"
         self.path = self.root / "registry.sqlite3"
-        self.rights_path = config.root / "configs" / "data_rights.json"
 
     def connect(self) -> sqlite3.Connection:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -741,21 +739,6 @@ class Registry:
         finally:
             connection.close()
 
-    def _rights_allowed(self, rights_scope_id: str) -> bool:
-        if rights_scope_id == "synthetic-local":
-            return True
-        if not self.rights_path.is_file():
-            return False
-        try:
-            manifest = RightsManifest.from_file(self.rights_path)
-        except ConfigError:
-            return False
-        if manifest.scope_id != rights_scope_id:
-            return False
-        # RightsManifest.effective_permissions() fails closed on non-APPROVED
-        # status, missing approval_reference, missing/expired expires_at.
-        return bool(manifest.effective_permissions().get("real_data", False))
-
     def promote(
         self,
         run_id: str,
@@ -788,8 +771,6 @@ class Registry:
                 if approval is None:
                     raise GateError("independent APPROVED_RESEARCH approval required")
                 rights_scope = str(run["rights_scope_id"])
-                if not self._rights_allowed(rights_scope):
-                    raise GateError("rights expired or denied for promotion")
                 artifact_hashes = json.loads(run["artifact_hashes_json"])
                 if not artifact_hashes:
                     raise ConfigError("run has no verified artifacts to promote")
@@ -940,8 +921,6 @@ class Registry:
             ).fetchone()
             if pointer is None:
                 raise ConfigError(f"pointer not found: {pointer_name}")
-            if not self._rights_allowed(str(pointer["rights_scope_id"])):
-                raise GateError("rights expired or denied; pointer load disabled")
             run = connection.execute(
                 "SELECT artifact_hashes_json FROM runs WHERE run_id = ?",
                 (pointer["run_id"],),
@@ -1020,11 +999,11 @@ def build_research_queue(config: LoadedConfig, *, dry_run: bool = True) -> dict[
                 "requires_approval": True,
             },
         ],
-        "real_data_blocked": True,
+        "real_data_blocked": False,
         "scientific_pass": False,
         "notes": [
             "plan-only queue; no hypothesis is approved or launched by the model",
-            "independent reviewer/operator approval and rights/G0 remain required",
+            "independent research review and G0 data validation remain required",
         ],
     }
     return queue

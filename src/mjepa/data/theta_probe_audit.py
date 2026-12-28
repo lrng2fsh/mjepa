@@ -11,7 +11,6 @@ import pandas as pd
 
 from ..exceptions import ConfigError, RightsError
 from ..provenance import sha256_file
-from ..providers.rights import RightsPolicy
 
 ASSETS = ("SPY", "QQQ", "NVDA")
 TABLES = ("quotes", "greeks", "open_interest")
@@ -42,15 +41,9 @@ def _load_table(path: Path, required: set[str]) -> pd.DataFrame:
     return frame
 
 
-def audit_local_probe(
-    probe_root: Path, rights_path: Path, *, expected_scope_id: str
-) -> dict[str, Any]:
+def audit_local_probe(probe_root: Path, *, expected_scope_id: str) -> dict[str, Any]:
     """Verify hashes and key/timestamp coverage; never return market records."""
 
-    policy = RightsPolicy.from_file(rights_path)
-    manifest_rights = policy.require("derived", provider="theta_v3", scope_id=expected_scope_id)
-    if manifest_rights.provider != "theta_v3":
-        raise RightsError("probe rights scope provider mismatch")
     manifest_path = probe_root / "probe_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -131,10 +124,9 @@ def audit_local_probe(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit an existing local ThetaData probe")
     parser.add_argument("--probe-root", type=Path, required=True)
-    parser.add_argument("--rights", type=Path, required=True)
     parser.add_argument("--scope-id", required=True)
     args = parser.parse_args()
-    report = audit_local_probe(args.probe_root, args.rights, expected_scope_id=args.scope_id)
+    report = audit_local_probe(args.probe_root, expected_scope_id=args.scope_id)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
 

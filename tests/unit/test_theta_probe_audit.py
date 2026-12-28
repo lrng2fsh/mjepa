@@ -12,25 +12,10 @@ from mjepa.exceptions import ConfigError
 from mjepa.provenance import sha256_file
 
 
-def _probe(tmp_path: Path) -> tuple[Path, Path]:
+def _probe(tmp_path: Path) -> Path:
     root = tmp_path / "probe"
     day = root / "2024-01-02"
     day.mkdir(parents=True)
-    rights = tmp_path / "rights.json"
-    rights.write_text(
-        json.dumps(
-            {
-                "schema_version": "1.0",
-                "scope_id": "mock-scope",
-                "provider": "theta_v3",
-                "status": "APPROVED",
-                "permissions": {"derived": True},
-                "approval_reference": "test",
-                "expires_at": "2099-01-01",
-            }
-        ),
-        encoding="utf-8",
-    )
     assets = {}
     for asset in ("SPY", "QQQ", "NVDA"):
         key = {
@@ -69,12 +54,12 @@ def _probe(tmp_path: Path) -> tuple[Path, Path]:
         ),
         encoding="utf-8",
     )
-    return root, rights
+    return root
 
 
 def test_local_probe_audit_reports_structure_without_raw_rows(tmp_path: Path) -> None:
-    root, rights = _probe(tmp_path)
-    report = audit_local_probe(root, rights, expected_scope_id="mock-scope")
+    root = _probe(tmp_path)
+    report = audit_local_probe(root, expected_scope_id="mock-scope")
     assert report["status"] == "STRUCTURAL_ONLY"
     assert report["decision_eligible"] is False
     assert report["assets"]["SPY"]["exact_quote_greek_key_matches"] == 1
@@ -83,8 +68,8 @@ def test_local_probe_audit_reports_structure_without_raw_rows(tmp_path: Path) ->
 
 
 def test_local_probe_audit_rejects_hash_mismatch(tmp_path: Path) -> None:
-    root, rights = _probe(tmp_path)
+    root = _probe(tmp_path)
     with gzip.open(root / "2024-01-02" / "SPY_quotes.csv.gz", "at", encoding="utf-8") as stream:
         stream.write("extra")
     with pytest.raises(ConfigError, match="hash mismatch"):
-        audit_local_probe(root, rights, expected_scope_id="mock-scope")
+        audit_local_probe(root, expected_scope_id="mock-scope")

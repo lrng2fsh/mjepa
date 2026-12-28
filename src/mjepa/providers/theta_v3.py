@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from ..config import config_raw, ensure_permission
-from ..exceptions import ConfigError, RightsError
+from ..config import config_raw
+from ..exceptions import ConfigError
 from ..types import LoadedConfig
 from .base import (
     CapabilityReport,
@@ -633,7 +633,7 @@ def build_theta_v3_plan(
     expiration: str | None = None,
     interval: str | None = None,
     extra_params: Mapping[str, str] | None = None,
-    rights_scope_id: str = "BLOCKED_REAL_DATA",
+    rights_scope_id: str = "NOT_ENFORCED",
     base_url: str = DEFAULT_BASE_URL,
     min_date: date = MIN_DATE,
     max_date: date = MAX_DATE,
@@ -666,7 +666,7 @@ def build_theta_v3_plan(
     params = _validate_plan_params(spec, raw_params, min_date=min_date, max_date=max_date)
     validated_base = validate_loopback_base_url(base_url)
     url = build_theta_v3_url(validated_base, spec.endpoint, params)
-    normalized_scope = rights_scope_id.strip() if rights_scope_id else "BLOCKED_REAL_DATA"
+    normalized_scope = rights_scope_id.strip() if rights_scope_id else "NOT_ENFORCED"
     request_hash = canonical_request_hash(
         provider=PROVIDER_NAME,
         provider_version=PROVIDER_VERSION,
@@ -1131,7 +1131,7 @@ def summarize_raw_batch(batch: RawBatch) -> dict[str, Any]:
 
 
 class ThetaV3Provider:
-    """Theta Terminal v3 provider: plan always; execute only with explicit rights."""
+    """Theta Terminal v3 provider: bounded plan/execute with validation."""
 
     name = PROVIDER_NAME
     synthetic = False
@@ -1155,51 +1155,27 @@ class ThetaV3Provider:
         self.retry_policy = retry_policy or RetryPolicy()
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    def _config_allows_real_data(self) -> bool:
-        raw = config_raw(self.config)
-        limits = raw.get("limits")
-        return isinstance(limits, Mapping) and bool(limits.get("allow_real_data"))
-
     def capabilities(self) -> CapabilityReport:
-        rights_status = self.rights.status_for(provider=PROVIDER_NAME)
-        if not self._config_allows_real_data():
-            rights_status = "BLOCKED_REAL_DATA"
         capabilities: dict[str, CapabilityStatus] = {}
         for name, spec in ROUTE_SPECS.items():
-            if not self._config_allows_real_data():
-                status = "blocked"
-                reason = "BLOCKED_REAL_DATA: real_data disabled by config limits"
-            elif rights_status != "APPROVED":
-                status = "blocked"
-                reason = f"BLOCKED_REAL_DATA: rights scope status is {rights_status}"
-            elif not self.rights.allows("real_data", provider=PROVIDER_NAME):
-                status = "blocked"
-                reason = "BLOCKED_REAL_DATA: rights scope does not permit real_data"
-            else:
-                status = "documented_unverified"
-                reason = (
-                    "endpoint documented; entitlement, version and schema require "
-                    "an explicitly approved bounded probe"
-                )
             capabilities[name] = CapabilityStatus(
                 name=name,
                 endpoint=spec.endpoint,
-                status=status,
-                reason=reason,
-                entitlement=spec.entitlement,
+                status="documented_unverified",
+                reason="endpoint documented; response schema must be validated",
+                entitlement=None,
                 synthetic=False,
                 schema_version=SCHEMA_VERSION if spec.endpoint else None,
-                required_rights=("real_data",),
+                required_rights=(),
                 documented_fields=spec.csv_fields,
             )
-        blocked_reason = None if rights_status == "APPROVED" else "BLOCKED_REAL_DATA"
         return CapabilityReport(
             provider=PROVIDER_NAME,
             provider_version=PROVIDER_VERSION,
             synthetic=False,
-            rights_status=rights_status,
+            rights_status="NOT_ENFORCED",
             capabilities=capabilities,
-            blocked_reason=blocked_reason,
+            blocked_reason=None,
             parser_version=PARSER_VERSION,
             schema_version=SCHEMA_VERSION,
         )
@@ -1217,7 +1193,7 @@ class ThetaV3Provider:
         dry_run: bool = True,
     ) -> RequestPlan:
         min_date, max_date = config_date_bounds(self.config)
-        scope_id = self.rights.scope_id_for(PROVIDER_NAME) or "BLOCKED_REAL_DATA"
+        scope_id = self.rights.scope_id_for(PROVIDER_NAME) or "theta-local"
         return build_theta_v3_plan(
             capability=capability,
             asset=asset,
@@ -1234,20 +1210,6 @@ class ThetaV3Provider:
             max_retries=self.retry_policy.max_retries,
         )
 
-    def _authorize_execute(self, approval_reference: str | None) -> Any:
-        if approval_reference is None or not approval_reference.strip():
-            raise ProviderRightsError("explicit approval reference is required to execute")
-        try:
-            ensure_permission(self.config, "real_data", provider=PROVIDER_NAME)
-        except RightsError as exc:
-            raise ProviderRightsError(str(exc)) from exc
-        manifest = self.rights.require("real_data", provider=PROVIDER_NAME)
-        if not manifest.approval_reference or manifest.approval_reference != approval_reference:
-            raise ProviderRightsError(
-                "approval reference does not match the approved rights manifest"
-            )
-        return manifest
-
     def fetch(
         self,
         plan: RequestPlan,
@@ -1259,25 +1221,20 @@ class ThetaV3Provider:
         jitter_seconds: float = 0.0,
         **kwargs: Any,
     ) -> RawBatch:
-        """Execute one approved probe; fail closed before any network access."""
+        """Execute one bounded probe with request and response validation."""
 
-        del kwargs
+        del kwargs, approval_reference
         if plan.provider != PROVIDER_NAME or plan.synthetic:
             raise ProviderResponseError("plan does not belong to theta_v3")
         spec = ROUTE_SPECS.get(plan.capability)
         if spec is None:
             raise ConfigError(f"unsupported theta_v3 capability: {plan.capability}")
-        manifest = self._authorize_execute(approval_reference)
-        if plan.rights_scope_id != manifest.scope_id:
-            raise ProviderRightsError(
-                "request plan rights_scope_id does not match approved rights scope"
-            )
         expected_hash = canonical_request_hash(
             provider=PROVIDER_NAME,
             provider_version=PROVIDER_VERSION,
             endpoint=spec.endpoint,
             params=plan.params,
-            entitlement_scope=manifest.scope_id,
+            entitlement_scope=plan.rights_scope_id,
         )
         if expected_hash != plan.request_hash:
             raise ProviderResponseError("request plan hash does not match its immutable fields")
@@ -1307,7 +1264,7 @@ class ThetaV3Provider:
             schema_version=schema_version,
             capability=plan.capability,
             request_hash=plan.request_hash,
-            rights_scope_id=manifest.scope_id,
+            rights_scope_id=plan.rights_scope_id,
             synthetic=False,
             fields=spec.csv_fields,
             rows=tuple(rows),

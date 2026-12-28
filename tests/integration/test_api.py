@@ -75,7 +75,7 @@ def test_research_api_serving_errors_rights_and_batch(tmp_config: Path) -> None:
     assert int(status) == 200
     assert health["model_ready"] is True
     assert health["credentials_exposed"] is False
-    assert health["rights_default"] == "denied_real_without_approved_manifest"
+    assert health["data_status"] == "NOT_ENFORCED"
     assert "synthetic-example-001" not in json.dumps(health)
 
     status, models = api.models()
@@ -121,7 +121,7 @@ def test_research_api_serving_errors_rights_and_batch(tmp_config: Path) -> None:
     assert latest["latest"] is True
     assert latest["cutoff"] == "2025-01-06T16:00:00Z"
 
-    # Unapproved real-scope record is skipped even if query matches.
+    # The synthetic API serves only synthetic records.
     status, skipped = api.forecast(
         asset_id="SYN_A",
         as_of="2025-01-06T16:00:00Z",

@@ -146,11 +146,16 @@ def test_seed_dimension_and_limit_consistency(
 
 
 def test_false_external_permissions_and_expiry_defaults_enforced(config_dict_factory) -> None:
-    for key in ("allow_real_data", "allow_cloud", "allow_external_decisions"):
+    for key in ("allow_cloud", "allow_external_decisions"):
         config = config_dict_factory()
         config["limits"][key] = True
-        with pytest.raises(ConfigError, match=key):
-            validate_config(config)
+        validate_config(config)
+
+    config = config_dict_factory()
+    config["limits"]["allow_real_data"] = True
+    config["mode"] = "real_research"
+    config["data"]["provider"] = "theta_sdk"
+    validate_config(config)
 
     for key in ("peer_features", "probabilistic_paths", "jev", "live_shadow"):
         config = config_dict_factory()
@@ -234,8 +239,7 @@ def test_budget_and_permission_guards() -> None:
         ensure_budget(config, requests=-1)
 
     ensure_permission(config, "local")
-    with pytest.raises(RightsError):
-        ensure_permission(config, "real_data")
+    ensure_permission(config, "real_data")
     with pytest.raises(RightsError):
         ensure_permission(config, "cloud")
     with pytest.raises(RightsError):

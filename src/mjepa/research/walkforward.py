@@ -25,12 +25,8 @@ def _parse_folds(folds: Sequence[str] | str) -> list[str]:
 
 
 def _rights_status(config: LoadedConfig) -> str:
-    rights_path = config.root / "configs" / "data_rights.json"
-    if rights_path.is_file():
-        payload = json.loads(rights_path.read_text(encoding="utf-8"))
-        if isinstance(payload, Mapping):
-            return str(payload.get("status", "BLOCKED_REAL_DATA"))
-    return "BLOCKED_REAL_DATA"
+    del config
+    return "NOT_ENFORCED"
 
 
 def _load_fold_report(
@@ -106,10 +102,7 @@ def run_synthetic_walkforward(
     all_sufficient = all(
         item.get("status") == "EVALUATED" for item in fold_reports
     )
-    if rights_status == "BLOCKED_REAL_DATA":
-        status = "BLOCKED"
-        gate_status = "BLOCKED_G0_RIGHTS"
-    elif not all_materialized:
+    if not all_materialized:
         status = "BLOCKED"
         gate_status = "SYNTHETIC_REHEARSAL_INCOMPLETE"
     elif not all_sufficient:
@@ -136,7 +129,7 @@ def run_synthetic_walkforward(
         "status": status,
         "gate_status": gate_status,
         "scientific_pass": False,
-        "real_data_blocked": rights_status == "BLOCKED_REAL_DATA",
+        "real_data_blocked": False,
         "all_folds_materialized": all_materialized,
         "all_folds_sufficient": all_sufficient,
         "report_hash": report_hash,

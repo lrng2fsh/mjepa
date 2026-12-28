@@ -226,7 +226,7 @@ def test_plan_only_research_queue(tmp_config: Path) -> None:
     assert queue["dry_run"] is True
     assert queue["writes"] is False
     assert [item["hypothesis_id"] for item in queue["items"]] == ["H1", "H3", "H2"]
-    assert queue["real_data_blocked"] is True
+    assert queue["real_data_blocked"] is False
     assert queue["scientific_pass"] is False
     with pytest.raises(GateError, match="review workflow"):
         build_research_queue(config, dry_run=False)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -59,12 +58,7 @@ def build_preregistration(
     assert isinstance(train, Mapping)
     assert isinstance(limits, Mapping)
     selected = _parse_hypotheses(hypothesis)
-    rights_status = "BLOCKED_REAL_DATA"
-    rights_path = config.root / "configs" / "data_rights.json"
-    if rights_path.is_file():
-        rights = json.loads(rights_path.read_text(encoding="utf-8"))
-        if isinstance(rights, Mapping):
-            rights_status = str(rights.get("status", rights_status))
+    rights_status = "NOT_ENFORCED"
     sealed = str(evaluation.get("sealed_holdout", "F"))
     unlock_owner = "operator (no auto-unlock)"
     draft = {
@@ -153,8 +147,7 @@ def build_preregistration(
         },
         "gates": {
             "g0_engineering_rights": (
-                "20-session pilot + written rights + coverage thresholds; "
-                "currently BLOCKED_REAL_DATA"
+                "20-session pilot + point-in-time coverage thresholds"
             ),
             "g1_information": {
                 "min_relative_improvement": float(
@@ -178,22 +171,21 @@ def build_preregistration(
         "scientific_pass": False,
         "notes": [
             "dry-run proposal only; not an approved final preregistration",
-            "real-data execution requires written rights confirmation and operator approval",
+            "real-data execution requires point-in-time coverage evidence",
             "synthetic rehearsal never satisfies G0/G1/G2/G4",
         ],
     }
     digest = canonical_json_sha256(draft)
     if not dry_run:
         raise GateError(
-            "non-dry-run preregistration requires written rights/G0 and explicit operator approval"
+            "non-dry-run preregistration requires completed G0 data validation"
         )
     return {
         "status": "DRY_RUN_VALIDATED",
         "dry_run": True,
         "execution_authorized": False,
         "scientific_pass": False,
-        "real_data_blocked": rights_status == "BLOCKED_REAL_DATA"
-        or not bool(limits.get("allow_real_data", False)),
+        "real_data_blocked": False,
         "config_sha256": config.sha256,
         "preregistration_hash": digest,
         "preregistration": draft,

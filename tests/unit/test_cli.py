@@ -28,6 +28,28 @@ def test_config_validate_cli(capsys) -> None:
     }
 
 
+def test_config_validate_cli_real_research_profile(capsys) -> None:
+    exit_code = cli.main(
+        [
+            "config",
+            "validate",
+            "--config",
+            str(REPO_ROOT / "configs" / "real_research.json"),
+        ]
+    )
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "valid"
+    assert payload["mode"] == "real_research"
+    assert payload["provider"] == "theta_sdk"
+    assert payload["synthetic"] is False
+    assert payload["external_permissions"] == {
+        "real_data": True,
+        "cloud": False,
+        "external_decisions": False,
+    }
+
+
 def test_doctor_cli_reports_environment_without_network(capsys, monkeypatch) -> None:
     def blocked(*args, **kwargs):
         raise AssertionError("network access is forbidden during doctor")

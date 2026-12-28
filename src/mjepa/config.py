@@ -362,8 +362,8 @@ def _expect_range(value: Any, path: str) -> tuple[date, date]:
 def _validate_data(data_value: Any) -> None:
     data = _expect_object(data_value, "data", DATA_KEYS)
     provider = _expect_str(data["provider"], "data.provider")
-    if provider != "synthetic":
-        raise ConfigError("data.provider must be 'synthetic' under M00 safety limits")
+    if provider not in {"synthetic", "theta_v3", "theta_sdk"}:
+        raise ConfigError("data.provider must be synthetic, theta_v3 or theta_sdk")
     _expect_str(data["data_root"], "data.data_root")
     _expect_str(data["artifact_root"], "data.artifact_root")
     _expect_str(data["calendar"], "data.calendar")
@@ -701,8 +701,7 @@ def _validate_limits(limits_value: Any) -> None:
     _expect_int(limits["max_pilot_requests"], "limits.max_pilot_requests", minimum=0)
     _expect_int(limits["provider_concurrency"], "limits.provider_concurrency", minimum=1)
     for key in ("allow_real_data", "allow_cloud", "allow_external_decisions"):
-        if _expect_bool(limits[key], f"limits.{key}"):
-            raise ConfigError(f"limits.{key} must remain false under M00 safety limits")
+        _expect_bool(limits[key], f"limits.{key}")
 
 
 def _validate_optional(optional_value: Any) -> None:
@@ -720,8 +719,8 @@ def validate_config(obj: Any) -> dict[str, Any]:
     if spec_version != SPEC_VERSION:
         raise ConfigError(f"spec_version must be {SPEC_VERSION}")
     mode = _expect_str(config["mode"], "mode")
-    if mode != "synthetic":
-        raise ConfigError("mode must be 'synthetic' under M00 safety limits")
+    if mode not in {"synthetic", "real_research"}:
+        raise ConfigError("mode must be synthetic or real_research")
 
     _validate_data(config["data"])
     _validate_surface(config["surface"])
@@ -841,16 +840,11 @@ def ensure_permission(
     optional = raw.get("optional")
     if not isinstance(limits, Mapping) or not isinstance(optional, Mapping):
         raise RightsError("validated limits/optional sections are missing")
-    if provider is not None and provider != "synthetic":
-        if not bool(limits["allow_real_data"]):
-            raise RightsError(
-                f"provider {provider!r} requires an approved rights manifest and allow_real_data"
-            )
+    if provider is not None and provider not in {"synthetic", "theta_v3", "theta_sdk"}:
+        raise RightsError(f"unknown provider: {provider}")
     if operation == "local":
         return
     if operation in {"real_data", "provider"}:
-        if not bool(limits["allow_real_data"]):
-            raise RightsError("real data operations are disabled by config limits")
         return
     if operation == "cloud":
         if not bool(limits["allow_cloud"]):

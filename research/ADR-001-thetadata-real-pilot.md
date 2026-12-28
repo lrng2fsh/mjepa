@@ -139,6 +139,9 @@ do not reuse synthetic outputs or unlock F.
 
 Operator approved the engineering path in chat on 2026-12-28 ("Ok resolved
 adr-001 then"). The operator separately confirmed membership-based local
-storage, derived research and training. A new live-request execution approval
-and independent rights review remain pending. This ADR keeps the synthetic
-default config and does not claim G0.
+storage, derived research and training. Branch `feat/remove-entitlement-gates`
+removes operational entitlement gating from the provider, registry, API and
+research-report paths while retaining rights scope lineage and the separate
+`configs/real_research.json` profile; `configs/v1.json` remains synthetic-only.
+This ADR does not claim G0 and does not authorize cloud/external transfer,
+export, orders, or sealed-holdout unlock.

@@ -38,15 +38,15 @@ def test_preregistration_dry_run_fail_closed() -> None:
     assert result["dry_run"] is True
     assert result["execution_authorized"] is False
     assert result["scientific_pass"] is False
-    assert result["real_data_blocked"] is True
+    assert result["real_data_blocked"] is False
     assert result["preregistration"]["primary_family"] == ["H1", "H3"]
     assert set(result["preregistration"]["hypotheses"]) == {"H1", "H2", "H3"}
-    assert result["preregistration"]["source_rights"]["status"] == "BLOCKED_REAL_DATA"
+    assert result["preregistration"]["source_rights"]["status"] == "NOT_ENFORCED"
     assert (
         result["preregistration"]["observation_dates"]["sealed_holdout"] == "F"
     )
     assert len(result["preregistration_hash"]) == 64
-    with pytest.raises(GateError, match="operator approval"):
+    with pytest.raises(GateError, match="G0 data validation"):
         build_preregistration(config, hypothesis="H1-H3", dry_run=False)
     with pytest.raises(ConfigError, match="unknown hypotheses"):
         build_preregistration(config, hypothesis="H99", dry_run=True)
@@ -60,9 +60,9 @@ def test_synthetic_walkforward_reports_blocked_without_inventing_folds(
         config, folds="D1,D2,D3", synthetic=True
     )
     assert result["status"] == "BLOCKED"
-    assert result["gate_status"] == "BLOCKED_G0_RIGHTS"
+    assert result["gate_status"] == "SYNTHETIC_REHEARSAL_INCOMPLETE"
     assert result["scientific_pass"] is False
-    assert result["real_data_blocked"] is True
+    assert result["real_data_blocked"] is False
     assert result["all_folds_materialized"] is False
     assert all(
         fold["status"] == "NOT_MATERIALIZED" and fold["scientific_pass"] is False
@@ -75,7 +75,7 @@ def test_synthetic_walkforward_reports_blocked_without_inventing_folds(
     assert again["trial_ledger"]["duplicate"] is True
     assert again["trial_ledger"]["entry_count"] == 1
     report = build_development_report(config, stage="development")
-    assert report["status"] == "BLOCKED"
+    assert report["status"] == "INCONCLUSIVE"
     assert report["scientific_pass"] is False
     assert report["sealed_holdout_guard"]["f_accessed"] is False
 
@@ -87,7 +87,7 @@ def test_m15_expansion_proposal_is_dry_run_only() -> None:
     assert proposal["dry_run"] is True
     assert proposal["execution_authorized"] is False
     assert proposal["scientific_pass"] is False
-    assert proposal["real_data_blocked"] is True
+    assert proposal["real_data_blocked"] is False
     assert proposal["proposal"]["budget"]["external_calls"] is False
     assert len(proposal["proposal_hash"]) == 64
     with pytest.raises(GateError, match="positive untouched"):

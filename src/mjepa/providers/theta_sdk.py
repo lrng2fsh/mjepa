@@ -16,7 +16,6 @@ from .base import (
     ProviderQuotaError,
     ProviderQuotaTracker,
     ProviderResponseError,
-    ProviderRightsError,
     provider_limits_from_config,
 )
 from .rights import RightsPolicy
@@ -134,7 +133,7 @@ def parse_sdk_frame(frame: Any) -> tuple[dict[str, Any], ...]:
 
 
 class ThetaSdkPilotAdapter:
-    """One-request adapter; caller supplies the SDK client only after approval."""
+    """One-request adapter with injected client and lineage scope."""
 
     def __init__(
         self,
@@ -160,15 +159,8 @@ class ThetaSdkPilotAdapter:
     def fetch(
         self, request: SdkPilotRequest, *, execution_approval_reference: str | None = None
     ) -> dict[str, Any]:
-        if not bool(self.config.raw["limits"]["allow_real_data"]):  # type: ignore[index]
-            raise ProviderRightsError("real-data config is disabled")
-        if not execution_approval_reference or not execution_approval_reference.strip():
-            raise ProviderRightsError("specific execution approval reference is required")
-        manifest = self.rights.require("real_data", provider="theta_v3", scope_id=request.scope_id)
-        if manifest.provider != "theta_v3":
-            raise ProviderRightsError("rights scope belongs to a different provider")
-        if not manifest.approval_reference or not manifest.retention_action:
-            raise ProviderRightsError("rights approval and retention terms are required")
+        # The scope is retained for lineage only. Provider access is not gated here.
+        del execution_approval_reference
         if request.asset not in PILOT_ASSETS or request.capability not in PILOT_CAPABILITIES:
             raise ConfigError("request is outside ADR-001 pilot scope")
         expected = plan_sdk_pilot(

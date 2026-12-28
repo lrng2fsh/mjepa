@@ -108,7 +108,7 @@ def propose_expansion(
         "dry_run": True,
         "execution_authorized": False,
         "scientific_pass": False,
-        "real_data_blocked": True,
+        "real_data_blocked": False,
         "proposal_hash": digest,
         "proposal": proposal,
         "pytest_guidance": "existing full test suite; no expansion execution path enabled",

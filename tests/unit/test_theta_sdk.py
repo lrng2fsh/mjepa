@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from mjepa.config import load_config
-from mjepa.providers.base import ProviderQuotaError, ProviderResponseError, ProviderRightsError
+from mjepa.providers.base import ProviderQuotaError, ProviderResponseError
 from mjepa.providers.rights import RightsPolicy
 from mjepa.providers.theta_sdk import ThetaSdkPilotAdapter, plan_sdk_pilot
 
@@ -90,7 +90,7 @@ def test_plan_is_bounded_deterministic_and_offline() -> None:
         )
 
 
-def test_fetch_blocks_before_client_without_config_rights_and_execution_approval(
+def test_fetch_uses_request_scope_as_lineage_without_permission_gate(
     tmp_config,
 ) -> None:
     request = plan_sdk_pilot(
@@ -98,15 +98,11 @@ def test_fetch_blocks_before_client_without_config_rights_and_execution_approval
     )[0]
     client = FakeClient()
     adapter = ThetaSdkPilotAdapter(load_config(tmp_config), _rights(), client)
-    with pytest.raises(ProviderRightsError, match="config is disabled"):
-        adapter.fetch(request, execution_approval_reference="mock-execution")
-    adapter = ThetaSdkPilotAdapter(_mock_config(tmp_config), _rights(), client)
-    with pytest.raises(ProviderRightsError, match="execution approval"):
-        adapter.fetch(request)
+    result = adapter.fetch(request)
+    assert result["row_count"] == 1
     adapter = ThetaSdkPilotAdapter(_mock_config(tmp_config), _rights(approved=False), client)
-    with pytest.raises(ProviderRightsError, match="does not permit"):
-        adapter.fetch(request, execution_approval_reference="mock-execution")
-    assert client.calls == []
+    assert adapter.fetch(request)["row_count"] == 1
+    assert len(client.calls) == 2
 
 
 def test_mock_sdk_dispatch_and_response_guard(tmp_config) -> None:

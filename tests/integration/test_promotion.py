@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -182,24 +180,12 @@ def test_missing_checksum_failed_promotion_leaves_pointer_unchanged(
         )
 
 
-def test_rights_expiry_disables_pointer_load_and_promotion(
-    tmp_path: Path, tmp_config: Path, config_dict
+def test_pointer_load_and_promotion_do_not_depend_on_rights_manifest(
+    tmp_path: Path, tmp_config: Path
 ) -> None:
     config = load_config(tmp_config)
     registry = Registry(config)
     registry.migrate()
-    rights_path = config.root / "configs" / "data_rights.json"
-    future = (datetime.now(UTC) + timedelta(days=30)).isoformat()
-    rights_payload = {
-        "schema_version": "1.0",
-        "scope_id": "theta_v3-test",
-        "provider": "theta_v3",
-        "status": "APPROVED",
-        "permissions": {"real_data": True, "storage": True, "train": True},
-        "approval_reference": "operator-test-approval",
-        "expires_at": future,
-    }
-    rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
     _approve_ready(
         registry,
         "run-real",
@@ -208,56 +194,17 @@ def test_rights_expiry_disables_pointer_load_and_promotion(
         model_id="model-real",
     )
     registry.promote(
-        "run-real", pointer_name="champion", actor="operator", reason="approved rights"
+        "run-real", pointer_name="champion", actor="operator", reason="approved research"
     )
     assert registry.load_pointer("champion")["run_id"] == "run-real"
 
-    rights_payload["scope_id"] = "another-scope"
-    rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
-    with pytest.raises(GateError, match="rights expired or denied"):
-        registry.load_pointer("champion")
-    with pytest.raises(GateError, match="rights expired or denied"):
-        registry.promote(
-            "run-real", pointer_name="champion", actor="operator", reason="wrong scope"
-        )
-    rights_payload["scope_id"] = "theta_v3-test"
 
-    rights_payload["expires_at"] = (
-        datetime.now(UTC) - timedelta(days=1)
-    ).isoformat()
-    rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
-    with pytest.raises(GateError, match="rights expired"):
-        registry.load_pointer("champion")
-    with pytest.raises(GateError, match="rights expired"):
-        registry.promote(
-            "run-real", pointer_name="champion", actor="operator", reason="expired"
-        )
-    # No alternate path bypasses rights or independent review.
-    rights_payload["status"] = "BLOCKED_REAL_DATA"
-    rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
-    with pytest.raises(GateError, match="rights expired"):
-        registry.load_pointer("champion")
-    del config_dict
-
-
-def test_promotion_rejects_incomplete_or_nonapproved_rights_manifest(
+def test_promotion_still_freezes_approved_artifacts(
     tmp_path: Path, tmp_config: Path
 ) -> None:
     config = load_config(tmp_config)
     registry = Registry(config)
     registry.migrate()
-    rights_path = config.root / "configs" / "data_rights.json"
-    future = (datetime.now(UTC) + timedelta(days=30)).isoformat()
-    base = {
-        "schema_version": "1.0",
-        "scope_id": "theta_v3-strict",
-        "provider": "theta_v3",
-        "status": "APPROVED",
-        "permissions": {"real_data": True, "storage": True, "train": True},
-        "approval_reference": "operator-test-approval",
-        "expires_at": future,
-    }
-    rights_path.write_text(json.dumps(base), encoding="utf-8")
     _approve_ready(
         registry,
         "run-strict",
@@ -265,19 +212,8 @@ def test_promotion_rejects_incomplete_or_nonapproved_rights_manifest(
         rights_scope_id="theta_v3-strict",
         model_id="strict-model",
     )
-    for mutated in (
-        {key: value for key, value in base.items() if key != "approval_reference"},
-        {key: value for key, value in base.items() if key != "expires_at"},
-        {**base, "status": "ACTIVE"},
-    ):
-        rights_path.write_text(json.dumps(mutated), encoding="utf-8")
-        with pytest.raises(GateError, match="rights expired or denied"):
-            registry.promote(
-                "run-strict", actor="operator", reason="incomplete rights"
-            )
-    rights_path.write_text(json.dumps(base), encoding="utf-8")
     promoted = registry.promote(
-        "run-strict", actor="operator", reason="strict rights ok"
+        "run-strict", actor="operator", reason="research review complete"
     )
     assert promoted["status"] == "promoted"
     # Completed/approved evidence cannot be expanded with a new artifact key.

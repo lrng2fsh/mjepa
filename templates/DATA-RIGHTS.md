@@ -21,7 +21,10 @@
 
 Open recordkeeping detail: retain the account-specific agreement/version if available and determine the deletion obligation when membership ends. No permission for post-membership retention is claimed.
 
-M01 synthetic/mock path only: `providers capabilities --provider synthetic` and
-`providers probe --provider theta_v3 --dry-run` work without real data; `--execute`
-requires an explicit approval reference, `limits.allow_real_data=true` and an
-approved, unexpired rights manifest with the required permission flags.
+Current branch status: entitlement/rights gates are not enforced in the
+provider, registry, API or research report paths. `configs/v1.json` remains
+the synthetic default; `configs/real_research.json` is the explicit local
+research profile (`mode=real_research`, `provider=theta_sdk`,
+`limits.allow_real_data=true`). The operator attestation remains recorded in
+`configs/data_rights_operator.json` for lineage/audit, and cloud, external
+transfer, export, orders and sealed-holdout unlock remain prohibited.

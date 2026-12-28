@@ -22,7 +22,6 @@ from mjepa.providers import (
     ProviderQuotaTracker,
     ProviderResponseError,
     ProviderRetryExhaustedError,
-    ProviderRightsError,
     RequestPlan,
     RetryPolicy,
     RightsPolicy,
@@ -432,7 +431,7 @@ def test_approved_mock_execution_returns_raw_batch_without_network(tmp_path: Pat
     )
     provider = ThetaV3Provider(config, policy, transport=transport)
     report = provider.capabilities()
-    assert report.rights_status == "APPROVED"
+    assert report.rights_status == "NOT_ENFORCED"
     assert all(entry.status == "documented_unverified" for entry in report.capabilities.values())
 
     plan = provider.plan(
@@ -457,12 +456,7 @@ def test_approved_mock_execution_returns_raw_batch_without_network(tmp_path: Pat
     assert "bid" not in summary
     assert summary["bytes" if "bytes" in summary else "byte_count"] == batch.byte_count
 
-    with pytest.raises(ProviderRightsError, match="approval reference"):
-        provider.fetch(plan, approval_reference="wrong-reference")
-    with pytest.raises(ProviderRightsError, match="approval reference"):
-        provider.fetch(plan, approval_reference=None)
-
-    # Wrong rights scope in a tampered plan is rejected before transport.
+    # A tampered provenance scope changes the immutable request hash.
     tampered = RequestPlan(
         provider=plan.provider,
         provider_version=plan.provider_version,
@@ -477,11 +471,11 @@ def test_approved_mock_execution_returns_raw_batch_without_network(tmp_path: Pat
         dry_run=False,
         requires_approval=True,
     )
-    with pytest.raises(ProviderRightsError, match="rights_scope_id"):
+    with pytest.raises(ProviderResponseError, match="request plan hash"):
         provider.fetch(tampered, approval_reference="mock-approval-001")
 
 
-def test_forbidden_real_path_blocks_before_transport_with_default_config(
+def test_default_real_path_plans_without_permission_gate(
     capsys, monkeypatch
 ) -> None:
     def should_not_be_called(self, *args, **kwargs):
@@ -489,40 +483,6 @@ def test_forbidden_real_path_blocks_before_transport_with_default_config(
 
     monkeypatch.setattr(LoopbackHttpTransport, "request", should_not_be_called)
     config = str(REPO_ROOT / "configs" / "v1.json")
-    assert (
-        cli.main(
-            [
-                "providers",
-                "probe",
-                "--config",
-                config,
-                "--provider",
-                "theta_v3",
-                "--execute",
-                "--approval-ref",
-                "unapproved-reference",
-            ]
-        )
-        == 3
-    )
-    assert "error" in capsys.readouterr().err
-
-    assert (
-        cli.main(
-            [
-                "providers",
-                "probe",
-                "--config",
-                config,
-                "--provider",
-                "theta_v3",
-                "--execute",
-            ]
-        )
-        == 3
-    )
-    capsys.readouterr()
-
     exit_code = cli.main(
         [
             "providers",
@@ -537,8 +497,8 @@ def test_forbidden_real_path_blocks_before_transport_with_default_config(
     assert exit_code == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["dry_run"] is True
-    assert payload["rights_status"] == "BLOCKED_REAL_DATA"
-    assert payload["blocked_reason"] == "BLOCKED_REAL_DATA"
+    assert payload["rights_status"] == "NOT_ENFORCED"
+    assert payload["blocked_reason"] is None
     assert payload["plans"][0]["url"].startswith(DEFAULT_BASE_URL + "/v3/")
     assert payload["plans"][0]["dry_run"] is True
 
@@ -558,9 +518,9 @@ def test_forbidden_real_path_blocks_before_transport_with_default_config(
     capabilities_payload = json.loads(capsys.readouterr().out)
     assert capabilities_payload["status"] == "ok"
     assert capabilities_payload["synthetic"] is False
-    assert capabilities_payload["rights_status"] == "BLOCKED_REAL_DATA"
+    assert capabilities_payload["rights_status"] == "NOT_ENFORCED"
     assert all(
-        entry["status"] == "blocked"
+        entry["status"] == "documented_unverified"
         for entry in capabilities_payload["capabilities"].values()
     )
 
