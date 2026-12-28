@@ -40,3 +40,62 @@ On later turns replace M00 with the approved next card. Use the same workflow wi
 Can causal, point-in-time **option-surface information** improve a strictly held-out 30-minute volatility distribution forecast beyond price/volume, IV-only and same-capacity supervised baselines? Then ask whether JEPA improves performance and economics. If the effect is absent or too uncertain, stop scaling, record negative results, and investigate a bounded number of alternatives. Never manufacture alpha.
 
 Sources and date-sensitive items: [docs/15-SOURCES.md](docs/15-SOURCES.md). This kit is an original design based on published ideas, not a fork or licensed feed.
+
+## Local run instructions — M00 bootstrap (implemented)
+
+M00 provides strict configuration validation, offline environment diagnostics,
+a deterministic `SYN_A/B/C` synthetic fixture generator (3-session smoke by
+default; 1–60 sessions allowed), JSON status ledger, provenance/hashing helpers,
+CPU-only tests and CI. It does **not** contain model training, real-data access,
+provider adapters or trading execution.
+
+Tested interpreter: Python 3.12.0 (`requirements.lock` records the tested
+dependency closure; runtime dependencies are pinned in `pyproject.toml`).
+
+### Windows (PowerShell)
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python scripts/check_spec.py
+python -m mjepa.cli doctor --config configs/v1.json
+python -m mjepa.cli config validate --config configs/v1.json
+python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 3 --seed 42 --mode signal
+pytest -q
+ruff check .
+mypy src/mjepa
+```
+
+### Linux (bash)
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python scripts/check_spec.py
+python -m mjepa.cli doctor --config configs/v1.json
+python -m mjepa.cli config validate --config configs/v1.json
+python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 3 --seed 42 --mode signal
+pytest -q
+ruff check .
+mypy src/mjepa
+```
+
+The synthetic command writes `data/synthetic/manifest.json` and deterministic
+JSONL files (`underlying_bars`, `option_quotes`, `leakage_sentinel`, `events`).
+Repeat the same seed/mode/sessions to get the same content and manifest hashes.
+Mode `--mode null` generates independent features/returns; `--mode signal`
+couples the observable `vol_pressure` feature to subsequent volatility. All
+records are fictitious `SYN_A/SYN_B/SYN_C` data; no real provider keys or
+network access are used. `data/`, `artifacts/`, logs and checkpoints are ignored
+by Git. `doctor` performs no network access and reports torch availability
+without requiring a GPU wheel or driver change.
+
+CLI exit codes: `0` success, `2` config/validation error, `3` blocked/rights/
+budget/gate error, `4` runtime error. Only M00 commands (`doctor`, `config
+validate`, `synthetic generate`) are implemented; unknown/future commands fail
+rather than returning mock success. `research/status.json` records the branch
+and keeps engineering/scientific/rights approvals `PENDING` until an independent
+reviewer approves them. Fill `templates/HANDOFF.md` and stop at this gate; the
+next milestone is not authorized by engineering work alone.

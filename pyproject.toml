@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mjepa"
+version = "1.0.0"
+description = "MJEPA local-first research engine (M00 bootstrap)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary research prototype; see README and docs" }
+authors = [{ name = "MJEPA research" }]
+dependencies = [
+  "numpy==2.5.2",
+  "exchange_calendars==4.13.4",
+  "pandas==3.1.2",
+  "tzdata==2026.6",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "ruff==0.17.8",
+  "mypy==2.5.0",
+]
+# Optional for later milestones; M00 never forces a GPU wheel or driver change.
+gpu = [
+  "torch>=2.2",
+]
+
+[project.scripts]
+mjepa = "mjepa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = []
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+no_implicit_optional = true
+files = ["src/mjepa"]
+
+[[tool.mypy.overrides]]
+module = ["exchange_calendars", "exchange_calendars.*", "torch", "torch.*"]
+ignore_missing_imports = true

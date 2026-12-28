@@ -1,13 +1,13 @@
 {
   "spec_version": "1.0.0",
-  "notes": "No milestones implemented. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
+  "notes": "M00 implemented with engineering checks passing; independent reviewer approval and all research/rights gates remain pending. M01+ are not authorized. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
   "milestones": [
     {
       "id": "M00",
       "title": "Bootstrap",
       "card": "implementation/M00.md",
       "depends_on": [],
-      "status": "PLANNED",
+      "status": "ENGINEERING_PASS",
       "conditional": false,
       "review_required": true
     },

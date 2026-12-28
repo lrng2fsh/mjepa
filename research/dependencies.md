@@ -1,0 +1,61 @@
+# Dependency and environment record — M00
+
+Recorded after the actual CPU-only editable install smoke on 2026-12-27.
+Host: Windows, Python 3.12.0 (`C:\Program Files\Python312\python.exe`), x86-64.
+No GPU wheel, CUDA driver change, paid service, cloud endpoint or network test
+is required by the package or test suite.
+
+## Runtime dependency closure
+
+| Package | Tested version | SPDX / license note | Source | Rights / use |
+|---|---:|---|---|---|
+| numpy | 2.5.2 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | https://numpy.org | Open-source; deterministic RNG and numerical arrays |
+| exchange_calendars | 4.13.4 | Apache-2.0 | https://github.com/gerrymanoim/exchange_calendars | Open-source; XNYS calendar/session lookup |
+| pandas | 3.1.2 | BSD-3-Clause | https://pandas.pydata.org | Transitive dependency of exchange_calendars |
+| python-dateutil | 4.0.0 | BSD-3-Clause in metadata; bundled notice also references Apache-2.0 | https://github.com/dateutil/dateutil | Transitive dependency of exchange_calendars/pandas |
+| tzdata | 2026.6 | Apache-2.0 | https://github.com/python/tzdata | IANA timezone database for Windows/Linux |
+| pyluach | 2.3.0 | MIT | https://github.com/simlist/pyluach | Transitive dependency of exchange_calendars |
+| korean_lunar_calendar | 0.4.0 | MIT (license file) | https://github.com/usingsky/korean_lunar_calendar_py | Transitive dependency of exchange_calendars |
+| toolz | 1.2.0 | BSD-3-Clause (license file) | https://github.com/pytoolz/toolz | Transitive dependency of exchange_calendars |
+
+Exact tested pins are in `pyproject.toml` and `requirements.lock`.
+
+## Development / validation dependency closure
+
+| Package | Tested version | SPDX / license note | Source |
+|---|---:|---|---|
+| pytest | 9.2.0 | MIT | https://docs.pytest.org |
+| ruff | 0.17.8 | MIT | https://docs.astral.sh/ruff |
+| mypy | 2.5.0 | MIT | https://www.mypy-lang.org |
+| mypy_extensions | 1.2.0 | MIT | https://github.com/python/mypy_extensions |
+| typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
+| pathspec | 1.1.1 | MPL-2.0 (license file) | https://github.com/cpburnz/python-pathspec |
+| pluggy | 1.7.0 | MIT | https://github.com/pytest-dev/pluggy |
+| iniconfig | 2.3.1 | MIT | https://github.com/pytest-dev/iniconfig |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | https://packaging.pypa.io |
+| Pygments | 2.21.1 | BSD-2-Clause | https://pygments.org |
+| colorama | 0.4.6 | BSD-3-Clause (classifier/license file; Windows marker) | https://github.com/tartley/colorama |
+| setuptools | 84.2.1 | MIT | https://github.com/pypa/setuptools |
+| wheel | 0.48.0 | MIT | https://github.com/pypa/wheel |
+| ast-serialize | 0.13.1 | MIT | https://github.com/mypyc/ast_serialize |
+| librt | 0.17.0 | MIT | https://github.com/mypyc/librt |
+
+## Deferred / not installed in M00
+
+- PyTorch is **not** a runtime requirement of M00 and is not installed in the
+  tested environment. `mjepa doctor` detects it optionally and reports CPU-only
+  availability if absent. No GPU driver upgrade or CUDA wheel is forced.
+- Polars/Arrow, DuckDB, scikit-learn and QuantLib are deliberately deferred to
+  the milestones that require them (M02–M06/M09). Any addition requires the
+  normal dependency/ADR review.
+- No provider SDK, cloud client, brokerage client, paid API or Jev client is
+  installed or imported.
+
+## Reproducibility and rights notes
+
+- Synthetic fixtures are deterministic from `numpy.random.default_rng(seed)` and
+  include hashes in their manifest. No licensed market records are present.
+- The package contains no hidden network access; tests block/forbid outbound
+  imports and run with synthetic data only.
+- Dependency licenses above are engineering notes, not legal advice; verify
+  notices at redistribution time.
