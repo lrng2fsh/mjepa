@@ -358,6 +358,13 @@ def _save_checkpoint_payload(
     }
 
 
+def _require_matching_dataset_metadata(
+    checkpoint: Mapping[str, Any], dataset_metadata: Mapping[str, Any]
+) -> None:
+    if checkpoint.get("dataset_metadata") != dict(dataset_metadata):
+        raise ConfigError("checkpoint dataset metadata mismatch")
+
+
 def train_jepa(
     config: LoadedConfig,
     *,
@@ -433,6 +440,7 @@ def train_jepa(
             )
         if payload.get("config_sha256") != config.sha256:
             raise ConfigError("checkpoint config hash mismatch")
+        _require_matching_dataset_metadata(payload, dataset.metadata)
         model.load_state_dict(payload["model_state"])
         optimizer.load_state_dict(payload["optimizer_state"])
         sampler.load_state_dict(payload["sampler_state"])
@@ -808,6 +816,7 @@ def train_supervised(
             )
         if payload.get("config_sha256") != config.sha256:
             raise ConfigError("checkpoint config hash mismatch")
+        _require_matching_dataset_metadata(payload, dataset.metadata)
         model.load_state_dict(payload["model_state"])
         optimizer.load_state_dict(payload["optimizer_state"])
         sampler.load_state_dict(payload["sampler_state"])

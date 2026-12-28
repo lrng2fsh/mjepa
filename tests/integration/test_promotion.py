@@ -210,6 +210,16 @@ def test_rights_expiry_disables_pointer_load_and_promotion(
     )
     assert registry.load_pointer("champion")["run_id"] == "run-real"
 
+    rights_payload["scope_id"] = "another-scope"
+    rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
+    with pytest.raises(GateError, match="rights expired or denied"):
+        registry.load_pointer("champion")
+    with pytest.raises(GateError, match="rights expired or denied"):
+        registry.promote(
+            "run-real", pointer_name="champion", actor="operator", reason="wrong scope"
+        )
+    rights_payload["scope_id"] = "theta_v3-test"
+
     rights_payload["expires_at"] = (
         datetime.now(UTC) - timedelta(days=1)
     ).isoformat()
@@ -226,3 +236,34 @@ def test_rights_expiry_disables_pointer_load_and_promotion(
     with pytest.raises(GateError, match="rights expired"):
         registry.load_pointer("champion")
     del config_dict
+
+
+def test_promotion_rejects_approval_for_other_subject(
+    tmp_path: Path, tmp_config: Path
+) -> None:
+    registry = Registry(load_config(tmp_config))
+    registry.migrate()
+    _approve_ready(registry, "run-collision", tmp_path)
+    connection = registry.connect()
+    try:
+        with connection:
+            connection.execute(
+                "DELETE FROM approvals WHERE subject_type = 'run' "
+                "AND subject_id = ? AND gate = 'APPROVED_RESEARCH'",
+                ("run-collision",),
+            )
+    finally:
+        connection.close()
+    registry.record_approval(
+        subject_type="hypothesis",
+        subject_id="run-collision",
+        gate="APPROVED_RESEARCH",
+        decision="APPROVE",
+        reviewer="reviewer",
+        reason="different subject",
+        manifest_hash="f" * 64,
+    )
+    with pytest.raises(GateError, match="independent APPROVED_RESEARCH approval"):
+        registry.promote(
+            "run-collision", actor="operator", reason="approval collision"
+        )

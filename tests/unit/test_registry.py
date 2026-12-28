@@ -230,3 +230,25 @@ def test_plan_only_research_queue(tmp_config: Path) -> None:
     assert queue["scientific_pass"] is False
     with pytest.raises(GateError, match="review workflow"):
         build_research_queue(config, dry_run=False)
+
+
+def test_approval_for_other_subject_cannot_approve_run(tmp_config: Path) -> None:
+    registry = Registry(load_config(tmp_config))
+    registry.migrate()
+    registry.register_run(_run_record(), created_by="worker")
+    registry.transition_run("run-001", "RUNNING", actor="operator", reason="start")
+    registry.transition_run("run-001", "COMPLETE", actor="operator", reason="done")
+    registry.record_approval(
+        subject_type="hypothesis",
+        subject_id="run-001",
+        gate="APPROVED_RESEARCH",
+        decision="APPROVE",
+        reviewer="reviewer",
+        reason="different subject",
+        manifest_hash="f" * 64,
+    )
+    registry.transition_run("run-001", "REVIEWED", actor="reviewer", reason="review")
+    with pytest.raises(GateError, match="independent approval"):
+        registry.transition_run(
+            "run-001", "APPROVED_RESEARCH", actor="reviewer", reason="approve"
+        )

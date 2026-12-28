@@ -491,7 +491,8 @@ class Registry:
                         "SHADOW": "SHADOW",
                     }[new_status]
                     approval = connection.execute(
-                        "SELECT approval_id FROM approvals WHERE subject_id = ? AND gate = ? "
+                        "SELECT approval_id FROM approvals WHERE subject_type = 'run' "
+                        "AND subject_id = ? AND gate = ? "
                         "AND decision = 'APPROVE' AND reviewer != ? LIMIT 1",
                         (run_id, required_gate, row["created_by"]),
                     ).fetchone()
@@ -740,6 +741,8 @@ class Registry:
             return False
         if not isinstance(payload, Mapping):
             return False
+        if payload.get("scope_id") != rights_scope_id:
+            return False
         if payload.get("status") not in {"APPROVED", "ACTIVE", "RIGHTS_APPROVED"}:
             return False
         permissions = payload.get("permissions")
@@ -784,7 +787,8 @@ class Registry:
                 if actor == str(run["created_by"]):
                     raise GateError("proposer cannot self-promote")
                 approval = connection.execute(
-                    "SELECT approval_id FROM approvals WHERE subject_id = ? "
+                    "SELECT approval_id FROM approvals WHERE subject_type = 'run' "
+                    "AND subject_id = ? "
                     "AND gate = 'APPROVED_RESEARCH' AND decision = 'APPROVE' "
                     "AND reviewer != ? LIMIT 1",
                     (run_id, run["created_by"]),
