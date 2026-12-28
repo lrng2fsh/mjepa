@@ -1,0 +1,112 @@
+# ADR-001 — ThetaData local real-data access and bounded pilot (PROPOSED)
+
+Status: **PROPOSED** (not accepted; no real-data gate claimed). Date: 2026-12-28
+Author: implementation agent (operator authorized local investigation/probe).
+
+## Context and conflict
+
+- Operator asked to inspect `C:\Work\Trading\Data` and
+  `C:\Work\Trading\fishingforalpha-legacy` for ThetaData access and to proceed.
+- Findings (no secret values recorded):
+  - `C:\Work\Trading\fishingforalpha-legacy\backend\.env` contains
+    `THETADATA_API_KEY` (present, never copied to MJEPA/Git/logs). Schwab keys
+    are also present and are outside this scope.
+  - Legacy venv has `thetadata==1.0.18` (Apache-2.0). `ThetaClient` uses direct
+    authenticated HTTPS auth then gRPC to `mdds-01.thetadata.us:443`; no local
+    Theta Terminal process is needed.
+  - Bounded local probe (9 requests total, raw output only under ignored
+    `mjepa/data/real_pilot_probe/2024-01-02/`):
+    - `stock_history_eod("SPY", 2024-01-02..05)` returned 4 rows.
+    - `option_list_expirations` worked for SPY/QQQ/NVDA.
+    - 2024-01-02 wildcard-expiry option history for SPY/QQQ/NVDA:
+      quotes and first-order Greeks returned valid rows, all with finite
+      `implied_vol`/`underlying_price`; OI returned daily rows.
+      SPY quotes 17,380 rows, QQQ 17,380, NVDA 4,740; SPY Greeks 53,720,
+      QQQ 48,980, NVDA 30,020. Two-sided valid quote fractions ~0.976–0.987.
+    - `stock_history_ohlc` (5m) was denied:
+      `PERMISSION_DENIED ... FREE subscription` for stock endpoints.
+      Options subscription is active; stock/intraday entitlement is not.
+  - Legacy shared store `C:\Work\Trading\Data` contains existing real
+    ThetaData-derived SPX/SPXW histories (2017–2026) under `sources/quantforge`,
+    `sources/legacy`, `market/`, `execution/`, and `catalog.duckdb`; README
+    documents the schema and migration. Raw data is not copied into Git.
+- Conflict: MJEPA config currently enforces `mode=synthetic`,
+  `limits.allow_real_data=false`, `allow_cloud=false`,
+  `allow_external_decisions=false` and `configs/data_rights.json` remains
+  `BLOCKED_REAL_DATA` with tests asserting that state. The direct ThetaData
+  SDK route also differs from the M01 ThetaTerminal v3 loopback HTTP route.
+  Existing vendor written terms/retention confirmation is not on file,
+  although operator authorized local investigation/probe in chat.
+
+## Decision requested
+
+Approve a narrowly scoped **local real-data pilot** and its engineering path:
+1. Keep synthetic defaults/tests intact; add an explicit operator-approved
+   real-data configuration/physical path (or separate local runner) rather
+   than silently flipping M00 safety defaults.
+2. Record rights scope `theta_v3-operator-authorized-local-2026-12-28`
+   (local storage/training/derived research; cloud/external/export/orders
+   prohibited) with operator approval evidence and vendor terms/retention
+   confirmation obtained/recorded before any claim of G0.
+3. Add a guarded direct ThetaData SDK fetcher (or keep it in a separate
+   trusted local worker) with hard request/disk/time caps, raw ignored storage,
+   lineage/hashes, and no credentials in logs/Git. Pin `thetadata` and its
+   transitive CPU dependencies only if integrated into the MJEPA environment.
+4. Choose the pilot scope: proposed SPY/QQQ/NVDA 20-session 5-minute options
+   pilot at first; resolve stock intraday entitlement by either (a) upgrading
+   stock subscription separately, or (b) explicitly documenting a restricted
+   underlying-price source from option Greek `underlying_price` snapshots
+   without inventing OHLC/volume. No silent fallback to synthetic paths.
+5. Materialize only authorized point-in-time canonical data and run audit,
+   coverage, and G0 checks; do not unlock F or claim scientific G1/G2/G3/G4.
+
+## Alternatives and evidence
+
+- **A. Use existing `Data` shared store (SPX/SPXW):** rich history already
+  available, but universe/scope differs from MJEPA config and schema migration
+  to MJEPA canonical fixtures is nontrivial; needs separate universe decision.
+- **B. Direct ThetaData SDK bounded pilot (preferred):** confirmed local
+  options access and quote/Greek/OI schemas; needs stock entitlement decision
+  or documented restricted underlying-price handling.
+- **C. Theta Terminal v3 loopback HTTP route (existing M01 plan):** requires
+  running local Theta Terminal and compliant rights manifest; not currently
+  running and not evidenced in probe.
+- **D. Continue synthetic-only:** safe baseline; does not answer operator's
+  request to use available ThetaData access.
+
+## Consequences (scientific validity, data rights, budget)
+
+- Real options data can support G0 pilot evidence only after rights/terms
+  confirmation and coverage measurement; synthetic results remain non-evidence.
+- Existing subscription is live; bounded requests are being used, but no new
+  paid upgrade/purchase is authorized. Stock OHLC denial blocks a fully
+  vendor-native intraday underlying bar series unless subscription is expanded
+  or an explicit restricted-price adapter is approved.
+- Raw probe files remain ignored under `data/real_pilot_probe/`; manifest
+  `data/real_pilot_probe/probe_manifest.json` records counts/hashes, not
+  credentials. No cloud/external transfer or broker order path.
+- Existing M07/G0 blocker remains until the selected path produces approved
+  20-session coverage; no claim of scientific or economic validity.
+
+## Contracts/tests to change (if accepted)
+
+- Add/approve a real-data config/profile and rights manifest policy without
+  weakening synthetic-default tests or sealed F guard.
+- Add direct SDK fetcher/pilot audit tests with mock transport and no-network
+  unit tests; add rights/expiry/request-cap/secret-redaction tests.
+- Add canonical raw adapter/schema mapping for real ThetaData rows (including
+  explicit handling/absence of stock OHLC and provenance of derived prices).
+- Keep forecast/experiment/economic contracts unchanged; no trading endpoints.
+
+## Does this invalidate existing holdout? New evaluation needed?
+
+No existing synthetic evidence or holdout F is touched. Any real-data scientific
+result requires its own approved point-in-time dataset and untouched holdout;
+do not reuse synthetic outputs or unlock F.
+
+## Reviewer approval and date
+
+PENDING — operator/system approval, vendor rights terms confirmation, and
+independent review required. This ADR records the access findings and proposed
+path; it does not itself approve real-data execution or change the MJEPA
+`BLOCKED_REAL_DATA` default.
