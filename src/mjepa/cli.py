@@ -158,6 +158,28 @@ def build_parser() -> argparse.ArgumentParser:
     rqueue = research_sub.add_parser("queue", help="plan-only research hypothesis queue")
     rqueue.add_argument("--config", required=True)
     rqueue.add_argument("--dry-run", action="store_true")
+    rpropose = research_sub.add_parser("propose", help="dry-run expansion proposal")
+    rpropose.add_argument("--config", required=True)
+    rpropose.add_argument("--hypothesis", default="expansion")
+    rpropose.add_argument("--dry-run", action="store_true")
+
+    world = subparsers.add_parser("world", help="synthetic residual scenario library")
+    world_sub = world.add_subparsers(dest="world_command", required=True)
+    wfit = world_sub.add_parser("fit", help="fit train-only out-of-fold residual library")
+    wfit.add_argument("--config", required=True)
+    wfit.add_argument("--fold", default="D1")
+    wfit.add_argument("--synthetic", action="store_true")
+    wsim = world_sub.add_parser("simulate", help="seeded simulated scenario paths")
+    wsim.add_argument("--config", required=True)
+    wsim.add_argument("--asset", required=True)
+    wsim.add_argument("--paths", type=int, default=1000)
+    wsim.add_argument("--seed", type=int, default=42)
+    wsim.add_argument("--fold", default="D1")
+    wsim.add_argument("--synthetic", action="store_true")
+    weval = world_sub.add_parser("evaluate", help="synthetic energy-score diagnostic")
+    weval.add_argument("--config", required=True)
+    weval.add_argument("--fold", default="D1")
+    weval.add_argument("--synthetic", action="store_true")
 
     profiles = subparsers.add_parser("profiles", help="asset profiles and train-only states")
     profiles_sub = profiles.add_subparsers(dest="profiles_command", required=True)
@@ -650,6 +672,64 @@ def _cmd_research_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_research_propose(args: argparse.Namespace) -> int:
+    from .research.expansion import propose_expansion
+
+    config = load_config(Path(args.config))
+    _emit_json(
+        propose_expansion(
+            config,
+            hypothesis=str(args.hypothesis),
+            dry_run=bool(args.dry_run),
+        )
+    )
+    return 0
+
+
+def _cmd_world_fit(args: argparse.Namespace) -> int:
+    from .world.scenario import fit_world_residual_library
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        fit_world_residual_library(
+            config, fold_id=str(args.fold), synthetic=synthetic
+        )
+    )
+    return 0
+
+
+def _cmd_world_simulate(args: argparse.Namespace) -> int:
+    from .world.scenario import simulate_world
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        simulate_world(
+            config,
+            asset_id=str(args.asset),
+            paths=int(args.paths),
+            seed=int(args.seed),
+            fold_id=str(args.fold),
+            synthetic=synthetic,
+        )
+    )
+    return 0
+
+
+def _cmd_world_evaluate(args: argparse.Namespace) -> int:
+    from .world.scenario import evaluate_synthetic_world
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        evaluate_synthetic_world(
+            config, fold_id=str(args.fold), synthetic=synthetic
+        )
+    )
+    return 0
+
+
 def _cmd_profiles_fit(args: argparse.Namespace) -> int:
     from .profiles import fit_profiles
 
@@ -863,10 +943,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_research_report(args)
         if args.command == "research" and args.research_command == "queue":
             return _cmd_research_queue(args)
+        if args.command == "research" and args.research_command == "propose":
+            return _cmd_research_propose(args)
         if args.command == "registry" and args.registry_command == "init":
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
             return _cmd_registry_list(args)
+        if args.command == "world" and args.world_command == "fit":
+            return _cmd_world_fit(args)
+        if args.command == "world" and args.world_command == "simulate":
+            return _cmd_world_simulate(args)
+        if args.command == "world" and args.world_command == "evaluate":
+            return _cmd_world_evaluate(args)
         if args.command == "profiles" and args.profiles_command == "fit":
             return _cmd_profiles_fit(args)
         if args.command == "memory" and args.memory_command == "build":

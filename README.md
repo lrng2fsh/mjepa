@@ -449,3 +449,46 @@ pytest -q
 Artifacts are under ignored `artifacts/D1_synthetic_profiles/` and
 `artifacts/D1_synthetic_memory/`. Real-data profiles/memory remain blocked;
 G3 predictive/retrieval utility on an authorized new holdout is not claimed.
+
+## M09 — synthetic residual scenario library and pricing checks
+
+M09 adds `src/mjepa/world/{pricing,scenario}.py`: European reference
+Black-Scholes parity/bounds/surface monotonicity/convexity checks, spread
+bounds, train-only chronological out-of-fold residual path library
+(12 five-minute steps: return, log-IV-change, log-spread-change), deterministic
+whole-block scenario sampler with seed/path-immutability, positivity, TTE>0,
+IV clip [.01,3] and clipping/rejection diagnostics, simulated-output labels,
+and fixed-budget energy-score diagnostic against empirical unconditional
+blocks. `world evaluate` is explicitly **INCONCLUSIVE /
+SYNTHETIC_DIAGNOSTIC_ONLY**, `scientific_pass=false`,
+`enabled_as_default=false`; no new held-out paired CI or real-data claim exists.
+
+```bash
+python -m mjepa.cli world fit --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli world simulate --config configs/v1.json --asset SYN_A --paths 1000 --seed 42 --synthetic
+python -m mjepa.cli world evaluate --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_scenario.py tests/unit/test_pricing.py
+pytest -q
+```
+
+Library/paths/evaluation artifacts are under ignored
+`artifacts/D1_synthetic_world/`. Scenario outputs are simulated, never actual
+quotes/fills; real-data/conditional enablement requires new independent
+validation and explicit approval.
+
+## M15 — deliberate scale proposal (dry-run only; deferred)
+
+M15 adds `src/mjepa/research/expansion.py` and `research propose --hypothesis
+expansion --dry-run`: a structured single-expansion ADR checklist covering
+minute data, more assets, higher Greeks, 0DTE, fundamentals/events/macro,
+futures/crypto, full IV surface, larger encoder and discrete VQ-VAE, with
+explicit requirements for positive untouched G2/G4 evidence, M12 registration,
+rights/instrument conventions, new sealed windows, explicit budget/license and
+operator approval. M15 remains **DEFERRED**: no data download, cloud/compute
+expansion, provider call or model launch is authorized or implemented.
+
+```bash
+python -m mjepa.cli research propose --config configs/v1.json --hypothesis expansion --dry-run
+python -m mjepa.cli providers probe --config configs/v1.json --dry-run
+pytest -q
+```

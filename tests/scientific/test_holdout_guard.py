@@ -8,6 +8,7 @@ from tests.conftest import REPO_ROOT
 from mjepa.config import load_config
 from mjepa.data.splits import load_split_samples
 from mjepa.exceptions import BudgetError, ConfigError, GateError
+from mjepa.research.expansion import propose_expansion
 from mjepa.research.holdout import require_holdout_guard
 from mjepa.research.preregistration import build_preregistration
 from mjepa.research.report import build_development_report
@@ -77,6 +78,22 @@ def test_synthetic_walkforward_reports_blocked_without_inventing_folds(
     assert report["status"] == "BLOCKED"
     assert report["scientific_pass"] is False
     assert report["sealed_holdout_guard"]["f_accessed"] is False
+
+
+def test_m15_expansion_proposal_is_dry_run_only() -> None:
+    config = load_config(REPO_ROOT / "configs" / "v1.json")
+    proposal = propose_expansion(config, hypothesis="expansion", dry_run=True)
+    assert proposal["status"] == "DRY_RUN_ONLY"
+    assert proposal["dry_run"] is True
+    assert proposal["execution_authorized"] is False
+    assert proposal["scientific_pass"] is False
+    assert proposal["real_data_blocked"] is True
+    assert proposal["proposal"]["budget"]["external_calls"] is False
+    assert len(proposal["proposal_hash"]) == 64
+    with pytest.raises(GateError, match="positive untouched"):
+        propose_expansion(config, hypothesis="expansion", dry_run=False)
+    with pytest.raises(ConfigError, match="unsupported"):
+        propose_expansion(config, hypothesis="other", dry_run=True)
 
 
 def test_trial_ledger_append_only_duplicate_and_cap(tmp_path: Path) -> None:

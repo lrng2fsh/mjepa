@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m08-profiles-memory",
+  "branch": "feat/m09-world-model",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -159,7 +159,18 @@
         "tests/unit/test_memory.py"
       ]
     },
-    "M09": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M09": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "SYNTHETIC_DIAGNOSTIC_ONLY_PENDING_REVIEW",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M09-GATE.md",
+        "src/mjepa/world",
+        "tests/unit/test_scenario.py",
+        "tests/unit/test_pricing.py"
+      ]
+    },
     "M10": {
       "status": "ENGINEERING_PASS",
       "approved_gate": "PENDING",
@@ -220,6 +231,15 @@
         "tests/integration/test_shadow.py"
       ]
     },
-    "M15": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []}
+    "M15": {
+      "status": "DEFERRED",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "DEFERRED_PENDING_POSITIVE_G2_G4_BUDGET_LICENSE",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M15-GATE.md",
+        "src/mjepa/research/expansion.py"
+      ]
+    }
   }
 }
