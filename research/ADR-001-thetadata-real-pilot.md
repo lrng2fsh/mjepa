@@ -13,12 +13,17 @@ final-pass requests, 0 failures; `max_pilot_requests=5000`, concurrency 5,
 ignored raw files under `data/real_research_raw/`). First-order Greeks were
 fetched with `strike_range=2` (4 near-ATM strikes) and Greek bid/ask used for
 quote fields; stock intraday OHLC and second-order Greeks remain unavailable
-under the current subscriptions. Restricted D1/D2/D3 fold evaluations each
-meet 60 evaluation days and report `DEV_GATE_MET_PENDING_REVIEW`
-(`scientific_pass=false` pending independent review) with H1 quotes/IV
-increment ~20% but H2 Greek increment unsupported and B1 persistence still
-beating B2 ridge. Canonical G0 gaps in ADR-002 remain open; sealed holdout F
-was not accessed and cloud/external/export/orders remain prohibited.
+under the current subscriptions. After independent review corrections (XNYS open/close filtering of early-close
+rows, configured one-session embargo, same-session expiry exclusion, pre-open
+OI filtering, per-asset B0/B1, B1 EWMA, calibration and primary-H1 significance
+gates, provenance-hash verification), restricted D1/D2/D3 evaluations have
+63/59/61 evaluation days and report **INCONCLUSIVE /
+INCONCLUSIVE_INSUFFICIENT_DAYS** (`dev_gate_met=false`, `scientific_pass=false`):
+D2 falls to 59 days after embargo (<60); D3 primary ridge intervals are
+uncalibrated; H1 quotes/IV increment is ~20% but only D1 passes the calibrated
+gate; H2 Greek increment is unsupported; B1 EWMA beats B2 full in all folds.
+Canonical G0 gaps in ADR-002 remain open; sealed holdout F was not accessed and
+cloud/external/export/orders remain prohibited.
 
 ## Decision recorded 2026-12-28
 

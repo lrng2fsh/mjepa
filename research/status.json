@@ -137,12 +137,13 @@
     "M07": {
       "status": "IN_PROGRESS",
       "approved_gate": "PENDING",
-      "reviewer_decision": "REAL_RESTRICTED_DEV_GATE_MET_PENDING_INDEPENDENT_REVIEW",
+      "reviewer_decision": "RESTRICTED_DEV_INCONCLUSIVE_PENDING_REVIEW",
       "evidence": [
         "templates/HANDOFF.md",
         "research/M07-GATE.md",
         "src/mjepa/research",
         "research/LOCAL-DATA-FEASIBILITY.md",
+        "research/REAL-DATA-REVIEW.md",
         "tests/scientific/test_holdout_guard.py",
         "tests/scientific/test_paired_cohort.py",
         "tests/unit/test_real_research.py",

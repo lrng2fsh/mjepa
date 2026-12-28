@@ -12,3 +12,14 @@ Calibrated? Economic sensitivity? (if applicable): No real-data calibration/econ
 Unresolved limitations: M04–M06 engineering approvals pending; M07 scientific execution blocked by G0 real data rights/quality and absence of materialized D2/D3 synthetic folds; synthetic D1 is INCONCLUSIVE with sparse surface coverage; M08+ conditional milestones deferred/not authorized; no final report or F unlock; independent reviewer decision pending.
 Reviewer's disposition: BLOCKED — cannot approve scientific M07; reviewer/operator must provide rights/G0 evidence and explicit research authorization before any real-data run or F unlock.
 Approved next scope: None; do not start M08+ or unlock F. Provide written data rights, approved entitlements, 20-session pilot and materialized preregistered folds for a future approved M07 execution.
+
+## Update 2026-12-28 ? restricted real-data D1-D3 evaluation (independent review corrected)
+
+- Operator authorized local ThetaData collection/evaluation; 374 XNYS sessions collected locally (2,173 final-pass requests, 0 failures), raw ignored.
+- Independent review (`research/REAL-DATA-REVIEW.md`) found early-close contamination, missing embargo, ignored multiple-testing/calibration gates, baseline/provenance gaps; all were fixed and the evaluation rerun.
+- Corrected result: **INCONCLUSIVE** / `INCONCLUSIVE_INSUFFICIENT_DAYS`; `dev_gate_met=false`; `scientific_pass=false`; no F access.
+- Eval days after embargo: D1 63, D2 59 (<60), D3 61.
+- H1: D1 +23.29% (p=0.0001, calibrated, gate pass); D2 +20.46% (insufficient days); D3 +20.42% (p=0.0407, B2 uncalibrated). Primary passes 1/3 (required 2).
+- H2: +1.29% / -0.26% / -3.17% (unsupported). B1 EWMA beats B2 full in all folds; B1 persistence beats B2 full in D2/D3.
+- Calibration failures: D2 B0; D3 B0/B2_ridge_price_only/no_greek/full. ADR-002 canonical gaps remain (availability timestamps, stock intraday OHLCV, second-order Greeks).
+- Gate remains **not passed**; no scientific approval, no F unlock, no promotion.

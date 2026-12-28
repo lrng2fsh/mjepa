@@ -299,12 +299,17 @@ Synthetic walk-forward reports remain **BLOCKED**
 `INCONCLUSIVE` (19 sessions < 60); D2/D3 synthetic folds are `NOT_MATERIALIZED`,
 never invented. On `configs/real_research.json`, 374 XNYS sessions
 (2024-01-02..2025-06-30) were collected locally with 2,173 final-pass requests
-(0 failures) under the raised 5,000-request cap. The restricted fold runs
-D1/D2/D3 each meet the 60-evaluation-day minimum (64/60/62 days) and report
-`DEV_GATE_MET_PENDING_REVIEW` with `scientific_pass=false`: H1 quotes/IV
-increment is ~20% in all three folds, H2 Greek increment is not supported, B1
-persistence still beats B2 ridge, and ADR-002 canonical gaps remain. Fold `F`
-remains sealed.
+(0 failures) under the raised 5,000-request cap. Independent review found and
+we fixed early-close post-close contamination, missing configured embargo,
+multiple-testing/calibration gate gaps and provenance checks. The corrected
+restricted D1/D2/D3 runs have 63/59/61 evaluation days (D2 below the 60-day
+minimum after the one-session embargo) and report **INCONCLUSIVE /
+INCONCLUSIVE_INSUFFICIENT_DAYS** with `dev_gate_met=false`,
+`scientific_pass=false`: H1 quotes/IV increment is ~20% in all three folds but
+only D1 passes the calibrated/sufficient gate (1 of 3, required 2); H2 Greek
+increment is unsupported; B1 EWMA beats B2 full in all folds; D3 primary ridge
+models are uncalibrated (coverage 0.675–0.680); ADR-002 canonical gaps remain.
+Fold `F` remains sealed.
 
 ```bash
 python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run

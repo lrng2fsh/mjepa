@@ -8,9 +8,11 @@ Date: 2026-12-28.
 Operator instruction authorized local collection and evaluation. A restricted
 option-derived study (option-Greek `underlying_price`, first-order Greeks with
 `strike_range=2`, Greek bid/ask, OI) now covers 374 XNYS sessions
-(2024-01-02..2025-06-30) and runs config-defined D1/D2/D3 folds with 64/60/62
-evaluation days (see `research/LOCAL-DATA-FEASIBILITY.md`). It is explicitly
-labelled restricted (`scientific_pass=false`, pending independent review) and
+(2024-01-02..2025-06-30) and runs config-defined D1/D2/D3 folds with
+63/59/61 evaluation days after the required embargo (see
+`research/LOCAL-DATA-FEASIBILITY.md`; overall `INCONCLUSIVE` because D2 has 59
+days and D3 primary intervals are uncalibrated). It is explicitly labelled
+restricted (`scientific_pass=false`, pending independent review) and
 does not resolve the canonical V1 gaps below: no verified publication/availability
 timestamp, no gamma/rate/dividend fields from second-order Greeks (PROFESSIONAL
 subscription denied under STANDARD), and no stock intraday OHLCV (FREE stock

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
-from ..exceptions import GateError
+from ..exceptions import ConfigError, GateError
 from ..provenance import atomic_write_json, canonical_json_sha256
-from ..types import LoadedConfig
+from ..types import OPERATOR_RIGHTS_SCOPE, LoadedConfig
 from .holdout import require_holdout_guard
 
 
@@ -28,15 +29,29 @@ def build_development_report(
     prereg_path = research_dir / "preregistration_dryrun.json"
     walkforward: dict[str, Any] | None = None
     is_real_walkforward = False
+    selected_walkforward_path: Path | None = None
     if real_path.is_file():
-        loaded = json.loads(real_path.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            walkforward = loaded
-            is_real_walkforward = True
+        selected_walkforward_path = real_path
+        is_real_walkforward = True
     elif synth_path.is_file():
-        loaded = json.loads(synth_path.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            walkforward = loaded
+        selected_walkforward_path = synth_path
+    if selected_walkforward_path is not None:
+        loaded = json.loads(selected_walkforward_path.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ConfigError(f"walk-forward report must be an object: {selected_walkforward_path}")
+        if loaded.get("config_sha256") != config.sha256:
+            raise ConfigError(
+                f"walk-forward report config_sha256 mismatch: {selected_walkforward_path}; "
+                "regenerate for this config"
+            )
+        hashable = {
+            key: value
+            for key, value in loaded.items()
+            if key not in {"report_hash", "report_path"}
+        }
+        if loaded.get("report_hash") != canonical_json_sha256(hashable):
+            raise ConfigError(f"walk-forward report hash mismatch: {selected_walkforward_path}")
+        walkforward = loaded
     prereg: dict[str, Any] | None = None
     if prereg_path.is_file():
         loaded_prereg = json.loads(prereg_path.read_text(encoding="utf-8"))
@@ -54,23 +69,42 @@ def build_development_report(
     if is_real_walkforward:
         assert walkforward is not None
         fold_summaries = []
+        uncalibrated_by_fold: dict[str, list[str]] = {}
+        b1_dominance_folds = 0
+        b1_ewma_dominance_folds = 0
         for item in walkforward.get("fold_reports", []):
             if not isinstance(item, dict):
                 continue
             h1 = item.get("h1_quotes_iv_increment") or {}
             h2 = item.get("h2_greek_increment") or {}
+            uncalibrated = item.get("uncalibrated_models") or []
+            if uncalibrated:
+                uncalibrated_by_fold[str(item.get("fold"))] = list(uncalibrated)
+            if bool(item.get("b1_persistence_beats_b2_full")):
+                b1_dominance_folds += 1
+            if bool(item.get("b1_ewma_beats_b2_full")):
+                b1_ewma_dominance_folds += 1
             fold_summaries.append(
                 f"{item.get('fold')}: status={item.get('status')}, "
                 f"eval_days={item.get('evaluation_day_count')}, "
                 f"H1_rel={h1.get('relative_improvement')}, "
-                f"H2_rel={h2.get('relative_improvement')}"
+                f"H1_p={h1.get('p_value_one_sided')}, "
+                f"H1_gate={h1.get('passes_primary_gate')}, "
+                f"H2_rel={h2.get('relative_improvement')}, "
+                f"uncalibrated={uncalibrated}, "
+                f"B1_beats_B2_full={item.get('b1_persistence_beats_b2_full')}"
             )
         findings = [
             *fold_summaries,
-            f"positive dev folds (H1 >=2% and 95% CI lower > 0): "
-            f"{walkforward.get('positive_dev_folds')} of "
+            f"primary H1 dev-fold passes (>=2%, positive 95% CI lower, p<0.05, "
+            f"sufficient sample): {walkforward.get('positive_dev_folds')} of "
             f"{len(walkforward.get('fold_reports', []))} "
             f"(required {walkforward.get('min_positive_dev_folds')})",
+            f"B1 persistence beats B2 full in {b1_dominance_folds} of "
+            f"{len(walkforward.get('fold_reports', []))} folds; "
+            f"B1 EWMA beats B2 full in {b1_ewma_dominance_folds} of "
+            f"{len(walkforward.get('fold_reports', []))} folds",
+            f"uncalibrated models by fold: {uncalibrated_by_fold}",
             "restricted option-derived study; canonical OHLCV/availability and "
             "second-order Greek gaps remain open",
             "sealed holdout F not accessed; scientific_pass false pending independent review",
@@ -103,6 +137,12 @@ def build_development_report(
         "scientific_pass": False,
         "synthetic_only_evidence": synthetic_only,
         "real_data_blocked": False,
+        "rights_scope_id": (
+            OPERATOR_RIGHTS_SCOPE if is_real_walkforward else "synthetic-local"
+        ),
+        "code_revision": (
+            walkforward.get("code_revision") if walkforward is not None else None
+        ),
         "config_sha256": config.sha256,
         "sealed_holdout_guard": {
             "sealed_holdout": str(config.raw["evaluation"]["sealed_holdout"]),  # type: ignore[index]

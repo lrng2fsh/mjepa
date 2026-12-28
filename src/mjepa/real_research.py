@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import json
 import math
+import platform
+import subprocess
+import sys
 from collections.abc import Mapping, Sequence
-from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,12 +25,32 @@ import pandas as pd
 from sklearn.linear_model import Ridge
 
 from .config import config_raw
-from .data.calendar import trading_sessions
+from .data.calendar import session_bounds_open_close, trading_sessions
 from .evaluation.bootstrap import holm_correction, paired_block_bootstrap
 from .evaluation.metrics import aggregate_daily_asset_equal, interval_coverage, interval_width
 from .exceptions import ConfigError, GateError
 from .provenance import atomic_write_json, canonical_json_sha256, sha256_file
 from .types import LoadedConfig
+
+
+def _code_revision(root: Path) -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    revision = completed.stdout.strip()
+    return revision if completed.returncode == 0 and len(revision) == 40 else None
+
+
+def _environment() -> dict[str, str]:
+    return {"python": sys.version.split()[0], "platform": platform.platform()}
 
 FEATURE_NAMES: tuple[str, ...] = (
     "r1",
@@ -80,15 +104,27 @@ def _load_session_frames(
 
 
 def _option_features_by_timestamp(
-    greeks: pd.DataFrame, oi: pd.DataFrame, session: str
+    greeks: pd.DataFrame,
+    oi: pd.DataFrame,
+    session: str,
+    *,
+    exclude_session_expiration: bool = True,
+    session_open: datetime | None = None,
 ) -> dict[pd.Timestamp, dict[str, float]]:
     key = ["symbol", "expiration", "strike", "right", "timestamp"]
     frame = greeks.copy()
     expiry = pd.to_datetime(frame["expiration"], errors="coerce")
     dte = (expiry - pd.Timestamp(session)).dt.days
-    frame = frame[(dte >= 0) & (dte <= 21)]
+    min_dte = 1 if exclude_session_expiration else 0
+    frame = frame[(dte >= min_dte) & (dte <= 21)]
     merged = frame.drop_duplicates(key)
-    oi_small = oi.drop_duplicates(["symbol", "expiration", "strike", "right"]).copy()
+    open_ts = pd.Timestamp(session_open) if session_open is not None else None
+    oi_frame = oi
+    if open_ts is not None:
+        oi_frame = oi[oi["timestamp"] <= open_ts]
+        if oi_frame.empty and not oi.empty:
+            raise ConfigError("no OI rows available at or before session open")
+    oi_small = oi_frame.drop_duplicates(["symbol", "expiration", "strike", "right"]).copy()
     oi_small["oi_key"] = (
         oi_small["symbol"].astype(str)
         + "|"
@@ -182,14 +218,37 @@ def _underlying_series(greeks: pd.DataFrame) -> pd.Series:
 
 
 def build_real_pilot_rows(
-    raw_root: Path, asset: str, session: str
+    raw_root: Path,
+    asset: str,
+    session: str,
+    *,
+    exclude_session_expiration: bool = True,
 ) -> list[dict[str, Any]]:
     greeks, oi = _load_session_frames(raw_root, asset, session)
+    session_open, session_close = session_bounds_open_close(session)
+    open_ts = pd.Timestamp(session_open)
+    close_ts = pd.Timestamp(session_close)
+    greeks = greeks[(greeks["timestamp"] >= open_ts) & (greeks["timestamp"] <= close_ts)]
+    if greeks.empty:
+        raise ConfigError(f"no in-session Greek rows for {asset} {session}")
     underlying = _underlying_series(greeks)
     timestamps = list(underlying.index)
     prices = underlying.to_numpy(dtype=np.float64)
     log_returns = np.diff(np.log(prices))
-    option_features = _option_features_by_timestamp(greeks, oi, session)
+    ewma_by_step = np.zeros(len(log_returns) + 1, dtype=np.float64)
+    ewma = 0.0
+    for step, value in enumerate(log_returns):
+        ewma = float(value * value) if step == 0 else 0.94 * ewma + 0.06 * float(
+            value * value
+        )
+        ewma_by_step[step + 1] = ewma
+    option_features = _option_features_by_timestamp(
+        greeks,
+        oi,
+        session,
+        exclude_session_expiration=exclude_session_expiration,
+        session_open=session_open,
+    )
     rows: list[dict[str, Any]] = []
     for index in range(LOOKBACK_STEPS, len(timestamps) - HORIZON_STEPS):
         ts = pd.Timestamp(timestamps[index])
@@ -218,6 +277,10 @@ def build_real_pilot_rows(
         features["iv_change_6"] = (
             iv_now - iv_prev if np.isfinite(iv_now) and np.isfinite(iv_prev) else float("nan")
         )
+        recent6 = log_returns[index - 6 : index]
+        past_rv6_mean = (
+            float(np.mean(recent6 * recent6)) if recent6.shape[0] == 6 else float("nan")
+        )
         rows.append(
             {
                 "asset_id": asset,
@@ -227,6 +290,8 @@ def build_real_pilot_rows(
                 "R_H": r_h,
                 "RV_H": rv_h,
                 "Y_H": y_h,
+                "past_rv6_mean": past_rv6_mean,
+                "ewma_variance": float(ewma_by_step[index]),
                 "features": features,
             }
         )
@@ -316,6 +381,12 @@ def _evaluate_model(
         [row["q90"] for row in joined],
     )
     daily = {str(item["day"]): float(item["loss"]) for item in aggregated["daily"]}
+    if coverage is None:
+        calibration_status = "unknown"
+    elif 0.75 <= coverage <= 0.85:
+        calibration_status = "calibrated"
+    else:
+        calibration_status = "uncalibrated"
     return {
         "model": model_name,
         "rows": len(joined),
@@ -324,6 +395,8 @@ def _evaluate_model(
         "pinball_loss": aggregated["loss"],
         "coverage_q10_q90": coverage if joined else None,
         "interval_width_mean": width if joined else None,
+        "calibration_status": calibration_status,
+        "calibration_coverage_band": [0.75, 0.85],
         "daily": aggregated["daily"],
         "daily_loss_series": daily,
     }
@@ -356,13 +429,18 @@ def _fold_specs(config: LoadedConfig, folds: Sequence[str]) -> dict[str, Mapping
 
 
 def _sessions_for_fold(
-    fold: Mapping[str, Any], sessions: Sequence[str]
+    fold: Mapping[str, Any], sessions: Sequence[str], *, embargo: int = 1
 ) -> dict[str, list[str]]:
     roles = ("train", "validation", "calibration", "evaluation")
     out: dict[str, list[str]] = {}
     for role in roles:
         bounds = fold[role]
-        out[role] = [session for session in sessions if _in_range(session, bounds)]
+        in_range = [session for session in sessions if _in_range(session, bounds)]
+        # Match canonical split policy: leading embargo session(s) for
+        # validation/calibration/evaluation roles (not train).
+        out[role] = (
+            in_range[embargo:] if role != "train" and embargo > 0 else in_range
+        )
     return out
 
 
@@ -416,7 +494,10 @@ def _evaluate_fold(
     raw = config_raw(config)
     eval_cfg = raw["evaluation"]
     assert isinstance(eval_cfg, Mapping)
-    role_sessions = _sessions_for_fold(fold, sessions)
+    data_cfg = raw["data"]
+    assert isinstance(data_cfg, Mapping)
+    embargo = int(data_cfg.get("validation_embargo_sessions", 1))
+    role_sessions = _sessions_for_fold(fold, sessions, embargo=embargo)
     train_rows = _select_rows(all_rows, role_sessions["train"])
     cal_rows = _select_rows(all_rows, role_sessions["calibration"])
     eval_rows = _select_rows(all_rows, role_sessions["evaluation"])
@@ -426,24 +507,93 @@ def _evaluate_fold(
             f"calibration={len(cal_rows)} evaluation={len(eval_rows)}"
         )
     y_train = np.asarray([row["Y_H"] for row in train_rows], dtype=np.float64)
-    b0_q = _empirical_quantiles(y_train)
+    pooled_b0_q = _empirical_quantiles(y_train)
+    eval_assets = sorted({str(row["asset_id"]) for row in eval_rows})
     b0_pred = {
-        "q10": np.full(len(eval_rows), b0_q[0]),
-        "q50": np.full(len(eval_rows), b0_q[1]),
-        "q90": np.full(len(eval_rows), b0_q[2]),
+        "q10": np.zeros(len(eval_rows), dtype=np.float64),
+        "q50": np.zeros(len(eval_rows), dtype=np.float64),
+        "q90": np.zeros(len(eval_rows), dtype=np.float64),
     }
+    b0_params: dict[str, list[float]] = {}
+    for asset in eval_assets:
+        asset_train = [row for row in train_rows if str(row["asset_id"]) == asset]
+        asset_y = np.asarray([row["Y_H"] for row in asset_train], dtype=np.float64)
+        q = _empirical_quantiles(asset_y) if asset_y.size >= 200 else pooled_b0_q
+        b0_params[asset] = [float(value) for value in q]
+        for index, row in enumerate(eval_rows):
+            if str(row["asset_id"]) == asset:
+                b0_pred["q10"][index] = q[0]
+                b0_pred["q50"][index] = q[1]
+                b0_pred["q90"][index] = q[2]
 
     def persistence_center(row: Mapping[str, Any]) -> float:
-        return math.log(max(float(row["features"]["rv12"]) / 2.0, RV_FLOOR))
+        rv6_mean = float(row.get("past_rv6_mean", float("nan")))
+        if not math.isfinite(rv6_mean):
+            rv6_mean = float(row["features"]["rv12"]) / 6.0
+        expected_variance = max(HORIZON_STEPS * rv6_mean, RV_FLOOR)
+        return math.log(expected_variance)
 
     train_centers = np.asarray([persistence_center(row) for row in train_rows])
-    residual_q = _empirical_quantiles(y_train - train_centers)
-    eval_centers = np.asarray([persistence_center(row) for row in eval_rows])
+    pooled_residuals = y_train - train_centers
+    residual_q_by_asset: dict[str, np.ndarray] = {}
+    for asset in eval_assets:
+        asset_residuals = np.asarray(
+            [
+                float(row["Y_H"]) - persistence_center(row)
+                for row in train_rows
+                if str(row["asset_id"]) == asset
+            ],
+            dtype=np.float64,
+        )
+        residual_q_by_asset[asset] = (
+            _empirical_quantiles(asset_residuals)
+            if asset_residuals.size >= 200
+            else _empirical_quantiles(pooled_residuals)
+        )
     b1_pred = {
-        "q10": eval_centers + residual_q[0],
-        "q50": eval_centers + residual_q[1],
-        "q90": eval_centers + residual_q[2],
+        "q10": np.zeros(len(eval_rows), dtype=np.float64),
+        "q50": np.zeros(len(eval_rows), dtype=np.float64),
+        "q90": np.zeros(len(eval_rows), dtype=np.float64),
     }
+    for index, row in enumerate(eval_rows):
+        center = persistence_center(row)
+        q = residual_q_by_asset[str(row["asset_id"])]
+        b1_pred["q10"][index] = center + q[0]
+        b1_pred["q50"][index] = center + q[1]
+        b1_pred["q90"][index] = center + q[2]
+
+    def ewma_center(row: Mapping[str, Any]) -> float:
+        variance = max(float(row.get("ewma_variance", 0.0)), RV_FLOOR / HORIZON_STEPS)
+        return math.log(max(HORIZON_STEPS * variance, RV_FLOOR))
+
+    ewma_train_centers = np.asarray([ewma_center(row) for row in train_rows])
+    ewma_pooled_residuals = y_train - ewma_train_centers
+    ewma_residual_q_by_asset: dict[str, np.ndarray] = {}
+    for asset in eval_assets:
+        asset_residuals = np.asarray(
+            [
+                float(row["Y_H"]) - ewma_center(row)
+                for row in train_rows
+                if str(row["asset_id"]) == asset
+            ],
+            dtype=np.float64,
+        )
+        ewma_residual_q_by_asset[asset] = (
+            _empirical_quantiles(asset_residuals)
+            if asset_residuals.size >= 200
+            else _empirical_quantiles(ewma_pooled_residuals)
+        )
+    b1_ewma_pred = {
+        "q10": np.zeros(len(eval_rows), dtype=np.float64),
+        "q50": np.zeros(len(eval_rows), dtype=np.float64),
+        "q90": np.zeros(len(eval_rows), dtype=np.float64),
+    }
+    for index, row in enumerate(eval_rows):
+        center = ewma_center(row)
+        q = ewma_residual_q_by_asset[str(row["asset_id"])]
+        b1_ewma_pred["q10"][index] = center + q[0]
+        b1_ewma_pred["q50"][index] = center + q[1]
+        b1_ewma_pred["q90"][index] = center + q[2]
     full_medians = np.nanmedian(
         np.asarray(
             [
@@ -470,6 +620,7 @@ def _evaluate_fold(
     evaluation: dict[str, Any] = {
         "B0_unconditional": _evaluate_model("B0_unconditional", eval_rows, b0_pred),
         "B1_persistence": _evaluate_model("B1_persistence", eval_rows, b1_pred),
+        "B1_ewma": _evaluate_model("B1_ewma", eval_rows, b1_ewma_pred),
         "B2_ridge_price_only": _evaluate_model(
             "B2_ridge_price_only", eval_rows, b2_price_pred
         ),
@@ -496,11 +647,16 @@ def _evaluate_fold(
             "B1_persistence",
             "B2_ridge_full",
         ),
+        "B2_ridge_full_vs_B1_ewma": (
+            "B1_ewma",
+            "B2_ridge_full",
+        ),
         "B2_ridge_price_only_vs_B1_persistence": (
             "B1_persistence",
             "B2_ridge_price_only",
         ),
     }
+    primary_key = "B2_ridge_no_greek_vs_B2_ridge_price_only"
     comparisons: dict[str, Any] = {}
     p_values: dict[str, float] = {}
     for key, (baseline_name, model_name) in comparison_specs.items():
@@ -512,7 +668,20 @@ def _evaluate_fold(
         }
         if result.get("p_value_one_sided") is not None:
             p_values[key] = float(result["p_value_one_sided"])
-    holm = holm_correction(p_values) if p_values else {}
+    exploratory_p = {
+        key: value for key, value in p_values.items() if key != primary_key
+    }
+    exploratory_holm = holm_correction(exploratory_p) if exploratory_p else {}
+    for key, comparison in comparisons.items():
+        if key == primary_key:
+            comparison["comparison_role"] = "primary_h1"
+            comparison["holm_adjusted_p_value"] = comparison.get("p_value_one_sided")
+            comparison["holm_family_size"] = 1
+        else:
+            comparison["comparison_role"] = "exploratory"
+            comparison["exploratory_holm_adjusted_p_value"] = exploratory_holm.get(
+                key, {}
+            ).get("adjusted_p_value")
     eval_days = max(int(item["day_count"]) for item in evaluation.values())
     min_days = int(eval_cfg["min_eval_sessions"])
     sufficient = eval_days >= min_days
@@ -520,27 +689,77 @@ def _evaluate_fold(
 
     def _gate_fields(key: str) -> dict[str, Any]:
         comp = comparisons[key]
+        model_name = str(comp.get("model", ""))
+        model_calibration = str(
+            evaluation.get(model_name, {}).get("calibration_status", "unknown")
+        )
         rel = comp.get("mean_relative_improvement")
         lower = bool(comp.get("ci95_lower_positive", False))
+        p_value = comp.get("p_value_one_sided")
+        inconclusive = bool(comp.get("inconclusive", True))
+        meets_min = bool(
+            sufficient
+            and rel is not None
+            and float(rel) >= min_rel
+            and lower
+            and not inconclusive
+        )
+        significant = bool(
+            p_value is not None and float(p_value) < 0.05 and not inconclusive
+        )
+        calibrated = model_calibration == "calibrated"
         return {
             "comparison": key,
+            "model": model_name,
+            "model_calibration_status": model_calibration,
             "relative_improvement": rel,
             "ci95_lower": comp.get("ci_low"),
             "ci95_upper": comp.get("ci_high"),
             "ci95_lower_positive": lower,
-            "p_value_one_sided": comp.get("p_value_one_sided"),
-            "meets_min_improvement": bool(
-                sufficient
-                and rel is not None
-                and float(rel) >= min_rel
-                and lower
-                and not bool(comp.get("inconclusive", True))
-            ),
+            "p_value_one_sided": p_value,
+            "holm_adjusted_p_value": comp.get("holm_adjusted_p_value"),
+            "statistically_significant_0_05": significant,
+            "meets_min_improvement": meets_min,
+            "passes_primary_gate": bool(meets_min and significant and calibrated),
         }
 
-    h1 = _gate_fields("B2_ridge_no_greek_vs_B2_ridge_price_only")
+    h1 = _gate_fields(primary_key)
     h2 = _gate_fields("B2_ridge_full_vs_B2_ridge_no_greek")
     combined = _gate_fields("B2_ridge_full_vs_B2_ridge_price_only")
+    uncalibrated_models = [
+        name
+        for name, item in evaluation.items()
+        if item.get("calibration_status") == "uncalibrated"
+    ]
+    calibration_primary = {
+        name: {
+            "coverage_q10_q90": evaluation[name]["coverage_q10_q90"],
+            "calibration_status": evaluation[name]["calibration_status"],
+        }
+        for name in (
+            "B1_persistence",
+            "B1_ewma",
+            "B2_ridge_price_only",
+            "B2_ridge_no_greek",
+            "B2_ridge_full",
+        )
+    }
+    b1_beats_b2_full = bool(
+        evaluation["B1_persistence"]["pinball_loss"]
+        < evaluation["B2_ridge_full"]["pinball_loss"]
+    )
+    b1_ewma_beats_b2_full = bool(
+        evaluation["B1_ewma"]["pinball_loss"]
+        < evaluation["B2_ridge_full"]["pinball_loss"]
+    )
+    split_sha256 = canonical_json_sha256(
+        {
+            "fold": fold_id,
+            "train": list(role_sessions["train"]),
+            "calibration": list(role_sessions["calibration"]),
+            "evaluation": list(role_sessions["evaluation"]),
+        }
+    )
     missingness = {
         name: float(
             np.mean(
@@ -574,12 +793,23 @@ def _evaluate_fold(
         "g1_claimed": False,
         "g2_claimed": False,
         "config_sha256": config.sha256,
+        "code_revision": _code_revision(config.root),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
+        "environment": _environment(),
         "assets": sorted({str(row["asset_id"]) for row in eval_rows}),
         "sessions": {
             role: list(role_sessions[role])
             for role in ("train", "calibration", "evaluation")
         },
         "validation_session_count": len(role_sessions["validation"]),
+        "validation_used_for_tuning": False,
+        "split_sha256": split_sha256,
+        "embargo_applied": bool(embargo > 0),
+        "embargo_sessions": embargo,
+        "embargo_policy": (
+            f"{embargo} leading XNYS session(s) excluded from validation, "
+            "calibration and evaluation roles; train keeps all sessions"
+        ),
         "row_counts": {
             "train": len(train_rows),
             "calibration": len(cal_rows),
@@ -591,6 +821,25 @@ def _evaluate_fold(
         "feature_names": list(FEATURE_NAMES),
         "no_greek_feature_names": list(NO_GREEK_FEATURES),
         "feature_missingness": missingness,
+        "baseline_params": {
+            "b0_train_quantiles_by_asset": b0_params,
+            "b1_persistence_center": (
+                "log(max(6 * mean(last 6 squared 5m returns), 1e-12))"
+            ),
+            "b1_ewma_lambda": 0.94,
+            "b1_residual_quantiles": (
+                "per-asset train residual quantiles; pooled fallback when n<200"
+            ),
+            "b2_feature_medians": "train only",
+            "restricted_baseline_suite": (
+                "B0, B1 persistence/EWMA, B2 ridge price-only/no-Greek/full; "
+                "B2 quantile GBR, B3 and JEPA are not evaluated in this restricted study"
+            ),
+        },
+        "calibration_primary": calibration_primary,
+        "uncalibrated_models": uncalibrated_models,
+        "b1_persistence_beats_b2_full": b1_beats_b2_full,
+        "b1_ewma_beats_b2_full": b1_ewma_beats_b2_full,
         "target": {
             "name": "Y_6",
             "definition": "ln(max(sum(6 future 5m log-return^2), 1e-12)) same-session",
@@ -599,7 +848,16 @@ def _evaluate_fold(
         },
         "evaluation": evaluation,
         "comparisons": comparisons,
-        "multiple_comparisons": holm,
+        "primary_family": {
+            "hypotheses": ["H1"],
+            "comparison": primary_key,
+            "holm_family_size": 1,
+            "note": (
+                "H3/JEPA is not evaluated in this restricted baseline study; "
+                "other comparisons are exploratory"
+            ),
+        },
+        "multiple_comparisons": exploratory_holm,
         "primary_min_rel_improvement": min_rel,
         "h1_quotes_iv_increment": h1,
         "h2_greek_increment": h2,
@@ -609,19 +867,31 @@ def _evaluate_fold(
             "not verified OHLCV bars",
             "provider publication/availability timestamps are not supplied; "
             "event timestamps treated as available",
+            "early-close provider rows after exchange close are filtered using XNYS "
+            "session bounds; same-session expiration excluded per config",
             "first-order Greeks only with strike_range=2 (4 near-ATM strikes per "
             "expiration); second-order Greeks require PROFESSIONAL subscription",
             "stock intraday endpoints denied under FREE stock subscription; "
             "quote fields use Greek-endpoint bid/ask (verified equal on overlap)",
-            "no volume/OI full-chain completeness claim; OI matched on available contracts only",
+            "no volume/OI full-chain completeness claim; OI matched only when "
+            "observed timestamp is at or before session open",
+            "restricted baseline suite omits B2 quantile GBR/B3/JEPA; "
+            "H1 is a matched ridge ablation and does not prove value over B1",
+            "central-80% coverage is row-pooled (not dependence-aware); "
+            "coverage outside 0.75-0.85 marks the model uncalibrated",
             "no sealed holdout F access, no G0/G1/G2 claim, no tuning on evaluation sessions",
         ],
         "notes": [
             "all data local under ignored data/real_research_raw; raw records not embedded",
-            "B0/B1 residual quantiles from train; B2 ridge point fit on train and "
-            "residual quantiles from calibration sessions",
+            "configured embargo session count applied to validation/calibration/evaluation",
+            "B0 uses per-asset train quantiles (pooled fallback if n<200); "
+            "B1 persistence/EWMA use per-asset train residual quantiles",
+            "B2 ridge point fit on train, residual quantiles on calibration sessions",
             "paired block bootstrap uses configured block length, resamples, seed "
             "and min_eval_sessions",
+            "primary H1 gate requires >=2% improvement, positive 95% CI lower bound "
+            "and one-sided p<0.05; other comparisons are exploratory",
+            "if B1 persistence/EWMA beats B2 full, that negative result is preserved",
             "scientific_pass remains false pending independent review",
         ],
     }
@@ -664,7 +934,7 @@ def run_real_pilot(
     session_set: set[str] = set()
     missing_sessions: list[str] = []
     for fold in specs.values():
-        for role in ("train", "calibration", "evaluation"):
+        for role in ("train", "validation", "calibration", "evaluation"):
             for session in _expected_sessions(fold[role]):
                 if session in session_set:
                     continue
@@ -681,10 +951,27 @@ def run_real_pilot(
     sessions.sort()
     if not sessions:
         raise ConfigError("no complete raw sessions available for selected folds")
+    raw = config_raw(config)
+    data_cfg = raw["data"]
+    assert isinstance(data_cfg, Mapping)
+    exclude_session_expiration = bool(
+        data_cfg.get("exclude_session_expiration", True)
+    )
     all_rows: list[dict[str, Any]] = []
-    for session in sessions:
-        for asset in assets:
-            all_rows.extend(build_real_pilot_rows(root, asset, session))
+    load_tasks = [(session, asset) for session in sessions for asset in assets]
+
+    def _load_task(task: tuple[str, str]) -> list[dict[str, Any]]:
+        session, asset = task
+        return build_real_pilot_rows(
+            root,
+            asset,
+            session,
+            exclude_session_expiration=exclude_session_expiration,
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        for rows_for_task in executor.map(_load_task, load_tasks):
+            all_rows.extend(rows_for_task)
     if not all_rows:
         raise ConfigError("no real research rows constructed")
 
@@ -703,7 +990,7 @@ def run_real_pilot(
     positive_folds = sum(
         1
         for item in fold_reports.values()
-        if bool(item.get("h1_quotes_iv_increment", {}).get("meets_min_improvement"))
+        if bool(item.get("h1_quotes_iv_increment", {}).get("passes_primary_gate"))
     )
     dev_gate_met = bool(all_sufficient and positive_folds >= min_positive)
     if all_sufficient:
@@ -725,6 +1012,9 @@ def run_real_pilot(
         "g1_claimed": False,
         "g2_claimed": False,
         "config_sha256": config.sha256,
+        "code_revision": _code_revision(config.root),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
+        "environment": _environment(),
         "raw_root": str(root),
         **manifest_info,
         "assets": list(assets),
@@ -736,9 +1026,17 @@ def run_real_pilot(
                 "sufficient_sample": report["sufficient_sample"],
                 "evaluation_day_count": report["evaluation_day_count"],
                 "row_counts": report["row_counts"],
+                "split_sha256": report["split_sha256"],
+                "embargo_sessions": report["embargo_sessions"],
                 "h1_quotes_iv_increment": report["h1_quotes_iv_increment"],
                 "h2_greek_increment": report["h2_greek_increment"],
                 "full_vs_price_only": report["full_vs_price_only"],
+                "calibration_primary": report["calibration_primary"],
+                "uncalibrated_models": report["uncalibrated_models"],
+                "b1_persistence_beats_b2_full": report[
+                    "b1_persistence_beats_b2_full"
+                ],
+                "b1_ewma_beats_b2_full": report["b1_ewma_beats_b2_full"],
                 "report_path": report["report_path"],
                 "report_hash": report["report_hash"],
             }
@@ -749,17 +1047,40 @@ def run_real_pilot(
         "positive_dev_folds": positive_folds,
         "min_positive_dev_folds": min_positive,
         "dev_gate_met": dev_gate_met,
+        "calibration_failures": {
+            fold_id: report["uncalibrated_models"]
+            for fold_id, report in fold_reports.items()
+            if report["uncalibrated_models"]
+        },
+        "b1_dominance_folds": sum(
+            1
+            for item in fold_reports.values()
+            if item.get("b1_persistence_beats_b2_full")
+        ),
         "limitations": [
             "restricted study on option-Greek underlying_price observations, "
             "not verified OHLCV bars",
             "provider publication/availability timestamps are not supplied; "
             "event timestamps treated as available",
+            "early-close provider rows after exchange close are filtered using XNYS "
+            "session bounds; same-session expiration excluded per config",
             "first-order Greeks only with strike_range=2 (4 near-ATM strikes per "
             "expiration); second-order Greeks require PROFESSIONAL subscription",
             "stock intraday endpoints denied under FREE stock subscription; "
             "quote fields use Greek-endpoint bid/ask (verified equal on overlap)",
+            "restricted baseline suite omits B2 quantile GBR/B3/JEPA; H1 is a "
+            "matched ridge ablation and does not prove value over B1",
+            "B1 persistence/EWMA dominance and uncalibrated models are preserved "
+            "in fold summaries rather than hidden",
             "no G0/G1/G2 claim; scientific_pass remains false pending independent review",
             "sealed holdout F not accessed",
+        ],
+        "notes": [
+            "configured embargo session count is applied to non-train roles",
+            "primary H1 gate requires >=2% improvement, positive 95% CI lower bound "
+            "and one-sided p<0.05; H3/JEPA is not evaluated",
+            "reports include code revision, clock, environment, split hash and "
+            "raw manifest hash; raw records are not embedded",
         ],
     }
     descriptor["report_hash"] = canonical_json_sha256(descriptor)

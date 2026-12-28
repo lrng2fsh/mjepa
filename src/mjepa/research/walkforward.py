@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from ..config import config_raw
 from ..exceptions import ConfigError, GateError
 from ..provenance import atomic_write_json, canonical_json_sha256, sha256_file
-from ..types import LoadedConfig
+from ..types import OPERATOR_RIGHTS_SCOPE, LoadedConfig
 from .holdout import require_holdout_guard
 from .trials import ledger_path, record_trial
 
@@ -89,6 +90,19 @@ def _load_real_fold_report(
             "artifact_exists": False,
         }
     payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ConfigError(f"real fold report must be an object: {path}")
+    if payload.get("config_sha256") != config.sha256:
+        raise ConfigError(
+            f"real fold report config_sha256 mismatch: {path}; regenerate evaluation"
+        )
+    hashable = {
+        key: value
+        for key, value in payload.items()
+        if key not in {"report_hash", "report_path"}
+    }
+    if payload.get("report_hash") != canonical_json_sha256(hashable):
+        raise ConfigError(f"real fold report hash mismatch: {path}")
     return {
         "fold": fold_id,
         "status": str(payload.get("status", "UNKNOWN")),
@@ -98,11 +112,22 @@ def _load_real_fold_report(
         "evaluation_day_count": payload.get("evaluation_day_count"),
         "min_eval_sessions": payload.get("min_eval_sessions"),
         "row_counts": payload.get("row_counts"),
+        "split_sha256": payload.get("split_sha256"),
+        "embargo_sessions": payload.get("embargo_sessions"),
         "h1_quotes_iv_increment": payload.get("h1_quotes_iv_increment"),
         "h2_greek_increment": payload.get("h2_greek_increment"),
         "full_vs_price_only": payload.get("full_vs_price_only"),
         "multiple_comparisons": payload.get("multiple_comparisons"),
+        "calibration_primary": payload.get("calibration_primary"),
+        "uncalibrated_models": payload.get("uncalibrated_models"),
+        "b1_persistence_beats_b2_full": payload.get(
+            "b1_persistence_beats_b2_full"
+        ),
+        "b1_ewma_beats_b2_full": payload.get("b1_ewma_beats_b2_full"),
         "restricted_data_study": bool(payload.get("restricted_data_study", False)),
+        "code_revision": payload.get("code_revision"),
+        "generated_at_utc": payload.get("generated_at_utc"),
+        "environment": payload.get("environment"),
         "report_hash": payload.get("report_hash"),
         "artifact_path": str(path),
         "artifact_exists": True,
@@ -142,7 +167,7 @@ def run_synthetic_walkforward(
             for item in fold_reports
             if bool(
                 (item.get("h1_quotes_iv_increment") or {}).get(
-                    "meets_min_improvement", False
+                    "passes_primary_gate", False
                 )
             )
         )
@@ -156,32 +181,34 @@ def run_synthetic_walkforward(
             gate_status = status
         else:
             status, gate_status = "DEV_GATE_NOT_MET", "DEV_GATE_NOT_MET"
-        report_descriptor = {
+        out_dir = config.artifact_dir / "research"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        report_path = out_dir / "walkforward_real.json"
+        first_meta = next(
+            (item for item in fold_reports if item.get("artifact_exists")), {}
+        )
+        report: dict[str, Any] = {
             "schema_version": "1.0",
             "stage": "real_restricted_development",
             "fold_list": fold_list,
             "fold_reports": fold_reports,
             "rights_status": rights_status,
+            "rights_scope_id": OPERATOR_RIGHTS_SCOPE,
             "config_sha256": config.sha256,
+            "code_revision": first_meta.get("code_revision"),
+            "generated_at_utc": datetime.now(UTC).isoformat(),
+            "environment": first_meta.get("environment"),
             "synthetic": False,
             "restricted_data_study": True,
             "positive_dev_folds": positive_folds,
             "min_positive_dev_folds": min_positive,
             "dev_gate_met": dev_gate_met,
-        }
-        report_hash = canonical_json_sha256(report_descriptor)
-        out_dir = config.artifact_dir / "research"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        report_path = out_dir / "walkforward_real.json"
-        report = {
-            **report_descriptor,
             "status": status,
             "gate_status": gate_status,
             "scientific_pass": False,
             "real_data_blocked": False,
             "all_folds_materialized": all_materialized,
             "all_folds_sufficient": all_sufficient,
-            "report_hash": report_hash,
             "notes": [
                 "restricted study on option-Greek underlying_price observations, not OHLCV",
                 "no sealed F lookup; F remains locked",
@@ -189,6 +216,8 @@ def run_synthetic_walkforward(
                 "negative or non-significant dev results are reported honestly",
             ],
         }
+        report_hash = canonical_json_sha256(report)
+        report["report_hash"] = report_hash
         atomic_write_json(report_path, report, canonical=True)
         trial = record_trial(
             ledger_path(config),
@@ -223,28 +252,24 @@ def run_synthetic_walkforward(
     else:
         status = "DEV_INCONCLUSIVE_PENDING_REVIEW"
         gate_status = "DEV_INCONCLUSIVE_PENDING_REVIEW"
-    report_descriptor = {
+    out_dir = config.artifact_dir / "research"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / "walkforward_synthetic.json"
+    synthetic_report: dict[str, Any] = {
         "schema_version": "1.0",
         "stage": "synthetic_rehearsal",
         "fold_list": fold_list,
         "fold_reports": fold_reports,
         "rights_status": rights_status,
+        "rights_scope_id": "synthetic-local",
         "config_sha256": config.sha256,
         "synthetic": True,
-    }
-    report_hash = canonical_json_sha256(report_descriptor)
-    out_dir = config.artifact_dir / "research"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    report_path = out_dir / "walkforward_synthetic.json"
-    report = {
-        **report_descriptor,
         "status": status,
         "gate_status": gate_status,
         "scientific_pass": False,
         "real_data_blocked": False,
         "all_folds_materialized": all_materialized,
         "all_folds_sufficient": all_sufficient,
-        "report_hash": report_hash,
         "notes": [
             "no real data, no live/provider calls, no sealed F lookup",
             "real-data scientific result remains BLOCKED until G0 rights/quality",
@@ -252,7 +277,9 @@ def run_synthetic_walkforward(
             "no candidate/champion selection or F unlock in this rehearsal",
         ],
     }
-    atomic_write_json(report_path, report, canonical=True)
+    report_hash = canonical_json_sha256(synthetic_report)
+    synthetic_report["report_hash"] = report_hash
+    atomic_write_json(report_path, synthetic_report, canonical=True)
     trial = record_trial(
         ledger_path(config),
         {
@@ -267,7 +294,7 @@ def run_synthetic_walkforward(
         trial_cap=int(raw["train"]["core_trial_cap"]),
     )
     return {
-        **report,
+        **synthetic_report,
         "report_path": str(report_path),
         "trial_ledger": trial,
     }
