@@ -14,6 +14,7 @@ from typing import Any
 from .config import config_raw
 from .exceptions import ConfigError, GateError, ValidationError
 from .provenance import canonical_json_sha256, sha256_file
+from .providers.rights import RightsManifest
 from .types import LoadedConfig
 
 SCHEMA_VERSION = 1
@@ -628,11 +629,21 @@ class Registry:
         try:
             with connection:
                 run = connection.execute(
-                    "SELECT artifact_hashes_json, created_by FROM runs WHERE run_id = ?",
+                    "SELECT artifact_hashes_json, created_by, status FROM runs "
+                    "WHERE run_id = ?",
                     (run_id,),
                 ).fetchone()
                 if run is None:
                     raise ConfigError(f"unknown run_id: {run_id}")
+                if str(run["status"]) in {
+                    "REVIEWED",
+                    "APPROVED_RESEARCH",
+                    "SHADOW",
+                    "RETIRED",
+                }:
+                    raise ConfigError(
+                        "cannot modify artifacts after independent review/approval"
+                    )
                 hashes = json.loads(run["artifact_hashes_json"])
                 if artifact_key in hashes and hashes[artifact_key] != digest:
                     raise ConfigError("cannot edit completed run artifact hash")
@@ -736,33 +747,14 @@ class Registry:
         if not self.rights_path.is_file():
             return False
         try:
-            payload = json.loads(self.rights_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            manifest = RightsManifest.from_file(self.rights_path)
+        except ConfigError:
             return False
-        if not isinstance(payload, Mapping):
+        if manifest.scope_id != rights_scope_id:
             return False
-        if payload.get("scope_id") != rights_scope_id:
-            return False
-        if payload.get("status") not in {"APPROVED", "ACTIVE", "RIGHTS_APPROVED"}:
-            return False
-        permissions = payload.get("permissions")
-        if not isinstance(permissions, Mapping):
-            return False
-        if not bool(permissions.get("real_data", False)):
-            return False
-        expires_at = payload.get("expires_at")
-        if expires_at is not None:
-            if not isinstance(expires_at, str):
-                return False
-            try:
-                expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-            except ValueError:
-                return False
-            if expiry.tzinfo is None:
-                return False
-            if expiry <= datetime.now(UTC):
-                return False
-        return True
+        # RightsManifest.effective_permissions() fails closed on non-APPROVED
+        # status, missing approval_reference, missing/expired expires_at.
+        return bool(manifest.effective_permissions().get("real_data", False))
 
     def promote(
         self,

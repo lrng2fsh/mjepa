@@ -193,8 +193,10 @@ def test_rights_expiry_disables_pointer_load_and_promotion(
     rights_payload = {
         "schema_version": "1.0",
         "scope_id": "theta_v3-test",
+        "provider": "theta_v3",
         "status": "APPROVED",
         "permissions": {"real_data": True, "storage": True, "train": True},
+        "approval_reference": "operator-test-approval",
         "expires_at": future,
     }
     rights_path.write_text(json.dumps(rights_payload), encoding="utf-8")
@@ -236,6 +238,59 @@ def test_rights_expiry_disables_pointer_load_and_promotion(
     with pytest.raises(GateError, match="rights expired"):
         registry.load_pointer("champion")
     del config_dict
+
+
+def test_promotion_rejects_incomplete_or_nonapproved_rights_manifest(
+    tmp_path: Path, tmp_config: Path
+) -> None:
+    config = load_config(tmp_config)
+    registry = Registry(config)
+    registry.migrate()
+    rights_path = config.root / "configs" / "data_rights.json"
+    future = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+    base = {
+        "schema_version": "1.0",
+        "scope_id": "theta_v3-strict",
+        "provider": "theta_v3",
+        "status": "APPROVED",
+        "permissions": {"real_data": True, "storage": True, "train": True},
+        "approval_reference": "operator-test-approval",
+        "expires_at": future,
+    }
+    rights_path.write_text(json.dumps(base), encoding="utf-8")
+    _approve_ready(
+        registry,
+        "run-strict",
+        tmp_path,
+        rights_scope_id="theta_v3-strict",
+        model_id="strict-model",
+    )
+    for mutated in (
+        {key: value for key, value in base.items() if key != "approval_reference"},
+        {key: value for key, value in base.items() if key != "expires_at"},
+        {**base, "status": "ACTIVE"},
+    ):
+        rights_path.write_text(json.dumps(mutated), encoding="utf-8")
+        with pytest.raises(GateError, match="rights expired or denied"):
+            registry.promote(
+                "run-strict", actor="operator", reason="incomplete rights"
+            )
+    rights_path.write_text(json.dumps(base), encoding="utf-8")
+    promoted = registry.promote(
+        "run-strict", actor="operator", reason="strict rights ok"
+    )
+    assert promoted["status"] == "promoted"
+    # Completed/approved evidence cannot be expanded with a new artifact key.
+    late_artifact = tmp_path / "late.bin"
+    late_artifact.write_bytes(b"late-artifact")
+    with pytest.raises(ConfigError, match="cannot modify artifacts after"):
+        registry.register_artifact(
+            "run-strict",
+            artifact_key="late",
+            path=late_artifact,
+            kind="model",
+            rights_scope_id="theta_v3-strict",
+        )
 
 
 def test_promotion_rejects_approval_for_other_subject(
