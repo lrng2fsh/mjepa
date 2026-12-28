@@ -10,5 +10,5 @@ Comparator, seeds, sample counts, trial count, costs: Mock fixtures are fabricat
 Causality, embargo, train-only fit checks: Not applicable to M01 provider planning; request planner enforces date/expiry bounds and plan-only mode; no model fitting or ingestion performed. Rights expiry denies at current injected clock.
 Calibrated? Economic sensitivity? (if applicable): Not applicable; no forecasts or economic evaluation in M01.
 Unresolved limitations: Independent reviewer approval required; no written vendor/operator rights confirmation; actual Theta Terminal endpoint version/entitlement/CSV behavior remains unverified until an approved probe; stock/index entitlement is separate and unverified; real-data research path blocks at execute before transport. M02+ not authorized.
-Reviewer's disposition: PENDING / APPROVE / REJECT / BLOCK / DEFER (reviewer to complete)
-Approved next scope: None until explicit M01 engineering/rights gate approval; M02 requires M01 engineering approval and real data only after rights gate.
+Reviewer's disposition: APPROVED by operator on 2026-12-28 ("Continue") for M01 engineering scope only; real-data rights remain BLOCKED_REAL_DATA and independent rights/scientific review is still required before any real-data research.
+Approved next scope: M02 canonical-data engineering scope on synthetic/mock path only; real data still blocked until written rights confirmation.

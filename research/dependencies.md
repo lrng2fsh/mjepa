@@ -14,6 +14,8 @@ is required by the package or test suite.
 | pandas | 3.1.2 | BSD-3-Clause | https://pandas.pydata.org | Transitive dependency of exchange_calendars |
 | python-dateutil | 4.0.0 | BSD-3-Clause in metadata; bundled notice also references Apache-2.0 | https://github.com/dateutil/dateutil | Transitive dependency of exchange_calendars/pandas |
 | tzdata | 2026.6 | Apache-2.0 | https://github.com/python/tzdata | IANA timezone database for Windows/Linux |
+| pyarrow | 27.0.0 | Apache-2.0 | https://arrow.apache.org/ | Canonical Arrow schemas and Parquet partitions (M02) |
+| duckdb | 2.0.1 | MIT (classifier) | https://github.com/duckdb/duckdb-python | Local SQL audit over canonical Parquet (M02) |
 | pyluach | 2.3.0 | MIT | https://github.com/simlist/pyluach | Transitive dependency of exchange_calendars |
 | korean_lunar_calendar | 0.4.0 | MIT (license file) | https://github.com/usingsky/korean_lunar_calendar_py | Transitive dependency of exchange_calendars |
 | toolz | 1.2.0 | BSD-3-Clause (license file) | https://github.com/pytoolz/toolz | Transitive dependency of exchange_calendars |
@@ -55,6 +57,9 @@ Exact tested pins are in `pyproject.toml` and `requirements.lock`.
   Terminal v3 route fields were reviewed from public documentation on
   2026-12-28 (`docs/operations/*` / `openapiv3.yaml`), not from a live terminal
   or licensed sample; synthetic/mock fixtures are fabricated.
+- M02 added `pyarrow==27.0.0` (Apache-2.0; Arrow/Parquet) and `duckdb==2.0.1`
+  (MIT; local in-memory audit SQL), both CPU-only and tested locally. No
+  Polars/scikit-learn/cloud/provider dependency was added.
 
 ## Reproducibility and rights notes
 

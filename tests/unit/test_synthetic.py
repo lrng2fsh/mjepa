@@ -354,7 +354,7 @@ def test_signal_mode_links_pressure_to_next_return_but_null_mode_does_not() -> N
     assert abs(correlation(null_bars)) < 0.12
 
 
-@pytest.mark.parametrize("sessions", [0, 61, -1, True])
+@pytest.mark.parametrize("sessions", [0, 161, -1, True])
 def test_invalid_sessions_rejected(tmp_path: Path, sessions) -> None:
     config_path = write_config_with_mutation(tmp_path, lambda c: None)
     config = load_config(config_path)

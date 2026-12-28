@@ -1,0 +1,17 @@
+{
+  "session_date": "2024-01-02",
+  "decision_ts": "2024-01-02T14:35:00+00:00",
+  "asset_id": "SYN_A",
+  "instrument_id": "SYN_A:2024-01-05:C:100000",
+  "selected_source_revision": "synthetic-v1",
+  "selected_bid": 1.0,
+  "selected_ask": 1.1,
+  "stale_quote_age_seconds": 400.0,
+  "quote_count": 4,
+  "valid_quote_count": 2,
+  "stale_count": 2,
+  "coverage": 0.5,
+  "open_interest": 100,
+  "bar_close": 100.0,
+  "syn_assets_only": true
+}

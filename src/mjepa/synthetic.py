@@ -40,7 +40,7 @@ from .types import (
     SyntheticMode,
 )
 
-MAX_SESSIONS = 60
+MAX_SESSIONS = 160
 GENERATOR_VERSION = "1.0.0"
 GENERATOR_NAME = "mjepa-synthetic"
 SCHEMA_VERSION = "1.0"

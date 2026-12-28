@@ -27,8 +27,9 @@ def test_research_status_ledger_is_valid() -> None:
     for entry in ledger["milestones"].values():
         assert entry["status"] in VALID_STATUSES
     require_gate_approved(ledger, "M00", "engineering")
+    require_gate_approved(ledger, "M01", "engineering")
     with pytest.raises(GateError, match="approved_gate"):
-        require_gate_approved(ledger, "M01", "engineering")
+        require_gate_approved(ledger, "M02", "engineering")
     with pytest.raises(GateError, match="scientific gate is not approved"):
         require_gate_approved(ledger, "M00", "scientific")
 

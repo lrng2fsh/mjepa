@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate", help="generate deterministic SYN_A/B/C fixture data"
     )
     generate.add_argument("--config", required=True, help="path to validated config JSON")
-    generate.add_argument("--sessions", type=int, default=3, help="number of sessions (1..60)")
+    generate.add_argument("--sessions", type=int, default=3, help="number of sessions (1..160)")
     generate.add_argument("--seed", type=int, default=42, help="NumPy RNG seed")
     generate.add_argument(
         "--mode", choices=("signal", "null"), default="signal", help="generator mode"
@@ -75,6 +75,23 @@ def build_parser() -> argparse.ArgumentParser:
     probe_mode = probe.add_mutually_exclusive_group()
     probe_mode.add_argument("--dry-run", action="store_true")
     probe_mode.add_argument("--execute", action="store_true")
+
+    data_parser = subparsers.add_parser("data", help="canonical data pipeline")
+    data_sub = data_parser.add_subparsers(dest="data_command", required=True)
+    ingest = data_sub.add_parser("ingest", help="ingest raw fixture into canonical Parquet")
+    ingest.add_argument("--config", required=True)
+    ingest.add_argument("--provider", default="synthetic")
+    ingest.add_argument("--dry-run", action="store_true")
+    audit = data_sub.add_parser("audit", help="DuckDB SQL audit and snapshot coverage")
+    audit.add_argument("--config", required=True)
+    audit.add_argument("--provider", default="synthetic")
+
+    splits = subparsers.add_parser("splits", help="chronological split manifests")
+    splits_sub = splits.add_subparsers(dest="splits_command", required=True)
+    build = splits_sub.add_parser("build", help="build purged/embargoed sample manifest")
+    build.add_argument("--config", required=True)
+    build.add_argument("--fold", default="D1")
+    build.add_argument("--synthetic", action="store_true")
     return parser
 
 
@@ -250,6 +267,86 @@ def _cmd_providers_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_data_ingest(args: argparse.Namespace) -> int:
+    from .data.ingest import ingest_synthetic, plan_ingest
+    from .exceptions import RightsError
+
+    config = load_config(Path(args.config))
+    provider = str(args.provider)
+    if provider != "synthetic":
+        raise RightsError(
+            f"provider {provider!r} ingestion requires written rights confirmation"
+        )
+    if args.dry_run:
+        _emit_json(plan_ingest(config, provider=provider))
+        return 0
+    result = ingest_synthetic(config, dry_run=False)
+    manifest = result.get("dataset_manifest", {})
+    _emit_json(
+        {
+            "status": result["status"],
+            "provider": result["provider"],
+            "synthetic": result["synthetic"],
+            "dry_run": False,
+            "store_root": result["store_root"],
+            "dataset_manifest_path": result["dataset_manifest_path"],
+            "dataset_sha256": manifest.get("dataset_sha256"),
+            "partition_count": manifest.get("partition_count"),
+            "table_row_counts": result.get("canonical_row_counts", {}),
+            "raw_row_counts": result.get("raw_row_counts", {}),
+            "quarantine_rows": result.get("quarantine_rows", 0),
+            "rights_scope_id": manifest.get("rights_scope_id"),
+            "lineage": result.get("lineage", {}),
+        }
+    )
+    return 0
+
+
+def _cmd_data_audit(args: argparse.Namespace) -> int:
+    from .data.audit import run_audit
+    from .data.ingest import canonical_store_for_config
+
+    config = load_config(Path(args.config))
+    provider = str(args.provider)
+    if provider != "synthetic":
+        raise ProviderRightsError(
+            f"provider {provider!r} audit requires written rights confirmation"
+        )
+    store = canonical_store_for_config(config, provider=provider)
+    report = run_audit(store, config, build_snapshots=True, write_report=True)
+    _emit_json(report)
+    return 0
+
+
+def _cmd_splits_build(args: argparse.Namespace) -> int:
+    from .data.ingest import canonical_store_for_config
+    from .data.splits import write_split_samples
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic)
+    provider = "synthetic" if synthetic else str(config.raw["data"]["provider"])  # type: ignore[index]
+    if synthetic and provider != "synthetic":
+        provider = "synthetic"
+    if not synthetic and provider != "synthetic":
+        raise ProviderRightsError(
+            "real-data splits require written rights confirmation and approved canonical data"
+        )
+    store = canonical_store_for_config(
+        config,
+        provider=provider,
+        synthetic=provider == "synthetic",
+        rights_scope_id="synthetic-local" if provider == "synthetic" else "BLOCKED_REAL_DATA",
+    )
+    result = write_split_samples(
+        config,
+        store,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+    )
+    _emit_json(result)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning documented process exit codes."""
 
@@ -266,6 +363,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_providers_capabilities(args)
         if args.command == "providers" and args.providers_command == "probe":
             return _cmd_providers_probe(args)
+        if args.command == "data" and args.data_command == "ingest":
+            return _cmd_data_ingest(args)
+        if args.command == "data" and args.data_command == "audit":
+            return _cmd_data_audit(args)
+        if args.command == "splits" and args.splits_command == "build":
+            return _cmd_splits_build(args)
         raise ConfigError(f"unsupported command: {args.command}")
     except MjepaError as exc:
         print(f"error [{exc.error_name}]: {exc}", file=sys.stderr)

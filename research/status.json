@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m01-provider-rights",
+  "branch": "feat/m02-canonical-data",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -9,8 +9,10 @@
       "approved_at": "2026-12-28T00:00:00Z",
       "evidence": [
         "operator chat: Looks good continue",
+        "operator chat: Continue (M01 approved)",
         "templates/HANDOFF.md",
-        "research/M00-GATE.md"
+        "research/M00-GATE.md",
+        "research/M01-GATE.md"
       ]
     },
     "scientific": {
@@ -41,9 +43,10 @@
     },
     "M01": {
       "status": "ENGINEERING_PASS",
-      "approved_gate": "PENDING",
-      "reviewer_decision": "PENDING",
+      "approved_gate": "ENGINEERING_PASS",
+      "reviewer_decision": "APPROVED_BY_OPERATOR_2026-12-28",
       "evidence": [
+        "operator chat: Continue",
         "templates/HANDOFF.md",
         "research/M01-GATE.md",
         "configs/data_rights.json",
@@ -52,7 +55,19 @@
         "tests/integration/test_provider_mock.py"
       ]
     },
-    "M02": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M02": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M02-GATE.md",
+        "src/mjepa/data",
+        "tests/unit/test_asof.py",
+        "tests/unit/test_splits.py",
+        "tests/integration/test_data_pipeline.py"
+      ]
+    },
     "M03": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M04": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M05": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},

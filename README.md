@@ -45,7 +45,7 @@ Sources and date-sensitive items: [docs/15-SOURCES.md](docs/15-SOURCES.md). This
 
 M00 provides strict configuration validation, offline environment diagnostics,
 a deterministic `SYN_A/B/C` synthetic fixture generator (3-session smoke by
-default; 1–60 sessions allowed), JSON status ledger, provenance/hashing helpers,
+default; 1–160 sessions allowed for rehearsal), JSON status ledger, provenance/hashing helpers,
 CPU-only tests and CI. It does **not** contain model training, real-data access,
 provider adapters or trading execution.
 
@@ -125,3 +125,36 @@ execution writes only a sanitized summary manifest under `artifacts/probes/`.
 The M01 research gate still requires written rights, verified stock/options
 route capability and a 20-session measured pilot; engineering success alone is
 not a real-data authorization or scientific result.
+
+## M02 — canonical data, as-of snapshots and chronological splits (synthetic path)
+
+M02 adds `src/mjepa/data/{schemas,calendar,store,ingest,asof,audit,splits}.py`:
+deterministic Arrow schemas with UTC microsecond timestamps, immutable
+zstd-Parquet partitions and manifests, strict raw-to-canonical synthetic
+adapter with dedup/quarantine, point-in-time as-of selection with quote
+freshness masks and delayed-OI handling, DuckDB SQL audit/coverage reports,
+snapshot manifests, and chronological sample-manifest splits with window purge
+and one-session embargo. All data is synthetic/local; real-data ingestion and
+any rights-dependent path remain blocked until written approval.
+
+```bash
+python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 80 --seed 42 --mode signal
+python -m mjepa.cli data ingest --config configs/v1.json --provider synthetic
+python -m mjepa.cli data audit --config configs/v1.json
+python -m mjepa.cli splits build --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_asof.py tests/unit/test_splits.py tests/integration/test_data_pipeline.py
+pytest -q
+```
+
+Canonical partitions and manifests are written under ignored
+`data/canonical/synthetic/`; split manifests/samples under ignored
+`data/splits/<fold>_synthetic/`; sanitized audit report under ignored
+`artifacts/audit/canonical_audit.json`. Corrupt/invalid raw rows, crossed or
+missing quotes, unknown deliverables, out-of-order timestamps and duplicate
+key conflicts are recorded in the canonical `quarantine` table rather than
+silently dropped or last-write-wins overwritten. `splits build --fold F`
+refuses to expose sealed holdout samples while `holdout_unlocked=false`.
+Synthetic fixture generation supports up to 160 sessions for rehearsal; the
+80-session D1 mapping uses chronological indices with one leading embargo
+session for validation/calibration/evaluation. Real-data G0 still requires
+written rights and an independent review.
