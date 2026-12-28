@@ -13,9 +13,9 @@ import numpy as np
 
 from .config import config_raw
 from .data.calendar import local_session_date
-from .data.ingest import canonical_store_for_config
+from .data.ingest import canonical_store_for_mode
 from .data.splits import load_split_samples, write_split_samples
-from .exceptions import ConfigError, RightsError
+from .exceptions import ConfigError
 from .features.dataset import _fold_feature_dir, _write_npz_deterministic
 from .features.labels import load_labels
 from .profiles import (
@@ -209,8 +209,6 @@ def build_memory_index(
     synthetic: bool = True,
     k_states: int = 8,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data memory requires written rights confirmation")
     raw = config_raw(config)
     data_cfg = raw["data"]
     assert isinstance(data_cfg, Mapping)
@@ -222,9 +220,7 @@ def build_memory_index(
         split_manifest = dict(split_loaded["manifest"])
         samples = [dict(row) for row in split_loaded["samples"]]
     except ConfigError:
-        store = canonical_store_for_config(
-            config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-        )
+        store = canonical_store_for_mode(config, synthetic=synthetic)
         result = write_split_samples(config, store, fold_id=fold_id, synthetic=synthetic)
         split_manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
         split_loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
@@ -393,8 +389,6 @@ def query_memory(
     k: int = 20,
     exclude_same_day: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data memory query requires written rights confirmation")
     try:
         parsed = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
     except ValueError as exc:

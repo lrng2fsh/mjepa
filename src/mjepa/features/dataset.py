@@ -16,9 +16,9 @@ import numpy as np
 
 from ..config import config_raw
 from ..data.asof import build_session_snapshots
-from ..data.ingest import canonical_store_for_config
+from ..data.ingest import canonical_store_for_mode
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..provenance import (
     atomic_write_json,
     canonical_json_sha256,
@@ -116,12 +116,7 @@ def _load_split_manifest_for_features(
     except ConfigError:
         result = write_split_samples(
             config,
-            canonical_store_for_config(
-                config,
-                provider="synthetic",
-                synthetic=True,
-                rights_scope_id="synthetic-local",
-            ),
+            canonical_store_for_mode(config, synthetic=synthetic),
             fold_id=fold_id,
             synthetic=synthetic,
         )
@@ -290,17 +285,8 @@ def build_features(
 ) -> dict[str, Any]:
     """Build raw per-day tensors and fold-only normalized feature datasets."""
 
-    if not synthetic:
-        raise RightsError(
-            "real-data features require written rights confirmation and approved canonical data"
-        )
     raw = config_raw(config)
-    store = canonical_store_for_config(
-        config,
-        provider="synthetic",
-        synthetic=True,
-        rights_scope_id="synthetic-local",
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     split_manifest = _load_split_manifest_for_features(
         config, fold_id, synthetic=synthetic
     )
@@ -534,8 +520,8 @@ def build_features(
         "schema_version": "1.0",
         "feature_version": SURFACE_FEATURE_VERSION,
         "fold": fold_id,
-        "synthetic": True,
-        "rights_scope_id": "synthetic-local",
+        "synthetic": bool(store.synthetic),
+        "rights_scope_id": store.rights_scope_id,
         "config_sha256": config.sha256,
         "split_manifest_sha256": split_manifest_sha256,
         "split_sha256": split_manifest.get("split_sha256"),
@@ -605,7 +591,7 @@ def build_features(
             "seed": int(scaler.seed),
         },
         "notes": [
-            "all synthetic; no real data or provider calls",
+            "synthetic" if store.synthetic else "configured real-research provider",
             "scaler fit on train sessions only; other roles excluded from fit",
             "per-day tensors saved once; L-windows are not duplicated",
             "invalid cells are zero after scaling with mask false; no fabrication",
@@ -641,8 +627,6 @@ def build_features(
 def load_feature_manifest(
     config: LoadedConfig, *, fold_id: str = "D1", synthetic: bool = True
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data feature manifests are blocked without written rights")
     path = _fold_feature_dir(config, fold_id, synthetic=synthetic) / "manifest.json"
     if not path.is_file():
         raise ConfigError(f"feature manifest not found: {path}")
@@ -655,8 +639,6 @@ def load_feature_manifest(
 def audit_features(
     config: LoadedConfig, *, fold_id: str = "D1", synthetic: bool = True
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data feature audit is blocked without written rights")
     manifest = load_feature_manifest(config, fold_id=fold_id, synthetic=synthetic)
     fold_dir = _fold_feature_dir(config, fold_id, synthetic=synthetic)
     files = manifest.get("files", {})

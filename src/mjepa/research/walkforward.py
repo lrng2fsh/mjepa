@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..config import config_raw
-from ..exceptions import ConfigError, GateError, RightsError
+from ..exceptions import ConfigError, GateError
 from ..provenance import atomic_write_json, canonical_json_sha256, sha256_file
 from ..types import LoadedConfig
 from .holdout import require_holdout_guard
@@ -81,10 +81,6 @@ def run_synthetic_walkforward(
     folds: Sequence[str] | str = ("D1", "D2", "D3"),
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError(
-            "real-data walk-forward requires written rights, G0 quality and operator approval"
-        )
     fold_list = _parse_folds(folds)
     raw = config_raw(config)
     evaluation = raw["evaluation"]

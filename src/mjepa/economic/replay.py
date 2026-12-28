@@ -17,8 +17,8 @@ import pyarrow.parquet as pq
 
 from ..config import config_raw
 from ..data.calendar import decision_times, session_bounds_open_close
-from ..data.ingest import canonical_store_for_config
-from ..exceptions import ConfigError, RightsError
+from ..data.ingest import canonical_store_for_mode
+from ..exceptions import ConfigError
 from ..provenance import atomic_write_json, sha256_file
 from ..types import LoadedConfig
 from .ffa import export_ffa_fixture
@@ -624,10 +624,6 @@ def run_synthetic_economic_replay(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError(
-            "real-data economic replay requires G0/rights, frozen champion and explicit approval"
-        )
     raw = config_raw(config)
     economic_cfg = raw["economic"]
     evaluation_cfg = raw["evaluation"]
@@ -639,9 +635,7 @@ def run_synthetic_economic_replay(
         commission_per_contract_side=float(economic_cfg["commission_per_contract_side"]),
         other_fee_per_contract_side=float(economic_cfg["other_fee_per_contract_side"]),
     )
-    store = canonical_store_for_config(
-        config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     instruments_rows = store.read_table("instruments")
     instruments: dict[str, list[dict[str, Any]]] = {}
     for row in instruments_rows:
@@ -826,12 +820,10 @@ def build_economic_report(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError(
-            "real-data economic report requires G0/rights, frozen champion and review"
-        )
     report_path = (
-        config.artifact_dir / f"{fold_id}_economic_synthetic" / "replay.json"
+        config.artifact_dir
+        / f"{fold_id}_economic_{'synthetic' if synthetic else 'real'}"
+        / "replay.json"
     )
     if not report_path.is_file():
         raise ConfigError(

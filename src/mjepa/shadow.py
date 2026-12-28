@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 
 from .config import config_raw
 from .evaluation.forecast_contract import validate_forecast_record
-from .exceptions import ConfigError, GateError, RightsError
+from .exceptions import ConfigError, GateError
 from .features.labels import labels_dir
 from .provenance import atomic_write_json
 from .types import LoadedConfig
@@ -217,12 +217,14 @@ def run_shadow_replay(
     min_sessions: int = DEFAULT_MIN_SHADOW_SESSIONS,
 ) -> dict[str, Any]:
     if not synthetic:
-        raise RightsError(
-            "real shadow replay requires authorized current observations, rights and operator start"
+        raise GateError(
+            "real-data shadow replay is not implemented in M14 mock-only scope"
         )
     raw = config_raw(config)
     if raw["mode"] != "synthetic":
-        raise RightsError("shadow replay real-data path is blocked")
+        raise GateError(
+            "real-data shadow replay is not implemented in M14 mock-only scope"
+        )
     state = load_shadow_state(config, state_dir=state_dir)
     state.setdefault("forecasts", {})
     state.setdefault("scores", {})
@@ -437,11 +439,9 @@ def stop_shadow_process(
 def require_shadow_start_authorization(
     config: LoadedConfig, *, explicit_operator_start: bool = False
 ) -> None:
+    del config
     if not explicit_operator_start:
         raise GateError("shadow process starts STOPPED; explicit operator start required")
-    raw = config_raw(config)
-    if not bool(raw["limits"].get("allow_real_data", False)):
-        raise RightsError("real shadow requires approved rights and G0")
     raise GateError("live shadow start is not implemented in M14 mock-only scope")
 
 

@@ -298,6 +298,7 @@ python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H
 python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 160 --seed 42 --mode signal
 python -m mjepa.cli research walkforward --config configs/v1.json --folds D1,D2,D3 --synthetic
 python -m mjepa.cli research report --config configs/v1.json --stage development
+python -m mjepa.cli research real-pilot --config configs/real_research.json
 pytest -q tests/scientific/test_holdout_guard.py tests/scientific/test_paired_cohort.py
 pytest -q
 ```

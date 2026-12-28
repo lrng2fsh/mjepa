@@ -14,9 +14,9 @@ import numpy as np
 
 from ..config import config_raw
 from ..data.calendar import local_session_date
-from ..data.ingest import canonical_store_for_config
+from ..data.ingest import canonical_store_for_mode
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..features.dataset import _fold_feature_dir, _write_npz_deterministic
 from ..profiles import frozen_feature_embedding, predict_states
 from ..provenance import atomic_write_json, canonical_json_sha256, sha256_file
@@ -61,9 +61,7 @@ def _session_path_blocks(
 ) -> tuple[list[np.ndarray], list[int], dict[str, Any]]:
     """Construct 12-step residual blocks chronologically from train-role sessions."""
 
-    store = canonical_store_for_config(
-        config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     try:
         split_loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         split_manifest = dict(split_loaded["manifest"])
@@ -236,8 +234,6 @@ def fit_world_residual_library(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data world library requires written rights confirmation")
     blocks, regimes, meta = _session_path_blocks(
         config, fold_id=fold_id, synthetic=synthetic, roles=("train",)
     )
@@ -403,8 +399,6 @@ def simulate_world(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data scenario simulation requires written rights confirmation")
     manifest, residuals, regime = _load_library(config, fold_id, synthetic)
     raw = config_raw(config)
     data_cfg = raw["data"]
@@ -413,9 +407,7 @@ def simulate_world(
         split_loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         samples = [dict(row) for row in split_loaded["samples"]]
     except ConfigError:
-        store = canonical_store_for_config(
-            config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-        )
+        store = canonical_store_for_mode(config, synthetic=synthetic)
         result = write_split_samples(config, store, fold_id=fold_id, synthetic=synthetic)
         split_loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         samples = [dict(row) for row in split_loaded["samples"]]
@@ -461,9 +453,7 @@ def simulate_world(
     spread_values = surface[:, :, :, 1][surface_mask[:, :, :, 1]]
     base_iv = float(np.median(iv_values)) if iv_values.size else 0.2
     base_spread = float(np.median(spread_values)) if spread_values.size else 0.05
-    store = canonical_store_for_config(
-        config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     bars = store.read_table("underlying_bars", asset_id=asset_id, session_date=session)
     closes = [
         float(row["close"])
@@ -564,8 +554,6 @@ def evaluate_synthetic_world(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data world evaluation requires rights and explicit approval")
     manifest, residuals, regime = _load_library(config, fold_id, synthetic)
     blocks, _regimes, _ = _session_path_blocks(
         config, fold_id=fold_id, synthetic=synthetic, roles=("validation",)

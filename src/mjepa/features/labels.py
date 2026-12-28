@@ -14,9 +14,9 @@ import pyarrow.parquet as pq
 
 from ..config import config_raw
 from ..data.calendar import decision_times
-from ..data.ingest import canonical_store_for_config
+from ..data.ingest import canonical_store_for_mode
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..provenance import atomic_write_bytes, atomic_write_json, canonical_json_sha256, sha256_bytes
 from ..types import LoadedConfig
 
@@ -255,12 +255,7 @@ def _load_split_manifest(config: LoadedConfig, fold_id: str, *, synthetic: bool)
     except ConfigError:
         result = write_split_samples(
             config,
-            canonical_store_for_config(
-                config,
-                provider="synthetic",
-                synthetic=True,
-                rights_scope_id="synthetic-local",
-            ),
+            canonical_store_for_mode(config, synthetic=synthetic),
             fold_id=fold_id,
             synthetic=synthetic,
         )
@@ -277,8 +272,6 @@ def labels_dir(config: LoadedConfig, fold_id: str, *, synthetic: bool) -> Path:
 def load_labels(
     config: LoadedConfig, *, fold_id: str = "D1", synthetic: bool = True
 ) -> list[dict[str, Any]]:
-    if not synthetic:
-        raise RightsError("real-data labels require written rights confirmation")
     path = labels_dir(config, fold_id, synthetic=synthetic) / "labels.parquet"
     if not path.is_file():
         raise ConfigError(f"label table not found: {path}")
@@ -291,10 +284,6 @@ def build_labels(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError(
-            "real-data label build requires written rights confirmation and approved splits"
-        )
     raw = config_raw(config)
     data_cfg = raw["data"]
     evaluation_cfg = raw["evaluation"]
@@ -312,12 +301,7 @@ def build_labels(
     if not fold_sessions:
         # Derive roles from session date ranges via split manifest fallback keys.
         raise ConfigError("split manifest has no eligible sessions")
-    store = canonical_store_for_config(
-        config,
-        provider="synthetic",
-        synthetic=True,
-        rights_scope_id="synthetic-local",
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     assets = sorted(
         {
             str(value)

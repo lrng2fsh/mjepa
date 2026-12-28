@@ -17,7 +17,7 @@ import torch
 from torch import Tensor
 
 from ..config import config_raw
-from ..exceptions import BudgetError, ConfigError, MjepaRuntimeError, RightsError
+from ..exceptions import BudgetError, ConfigError, MjepaRuntimeError
 from ..provenance import atomic_write_json, canonical_json_sha256, sha256_file
 from ..types import LoadedConfig
 from .batch import ContextBatch, FutureBatch, JEPADataset, load_jepa_dataset
@@ -379,8 +379,6 @@ def train_jepa(
     checkpoint_path: str | Path | None = None,
     output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data JEPA training requires written rights confirmation")
     requested_device = str(device).lower()
     device_obj = resolve_device(requested_device)
     train_cfg, model_cfg = _train_config(config)
@@ -761,8 +759,6 @@ def train_supervised(
     checkpoint_path: str | Path | None = None,
     output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data supervised B3 training requires written rights confirmation")
     requested_device = str(device).lower()
     device_obj = resolve_device(requested_device)
     train_cfg, model_cfg = _train_config(config)
@@ -1004,8 +1000,6 @@ def audit_jepa(
     max_audit_samples: int = 512,
     output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data model audit requires written rights confirmation")
     device_obj = resolve_device(str(device).lower())
     out_dir = (
         Path(output_dir)

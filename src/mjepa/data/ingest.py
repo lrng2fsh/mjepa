@@ -14,6 +14,7 @@ from ..config import config_raw, parse_json_strict
 from ..exceptions import BudgetError, ConfigError, RightsError
 from ..provenance import sha256_bytes, sha256_file
 from ..types import (
+    OPERATOR_RIGHTS_SCOPE,
     SYNTHETIC_RIGHTS_SCOPE,
     SYNTHETIC_SCHEMA_VERSION,
     SYNTHETIC_SOURCE_ID,
@@ -51,13 +52,28 @@ def canonical_store_for_config(
     if not isinstance(data, dict):
         raise ConfigError("config.data is missing")
     is_synthetic = provider == "synthetic" if synthetic is None else synthetic
-    scope = rights_scope_id or (SYNTHETIC_RIGHTS_SCOPE if is_synthetic else "BLOCKED_REAL_DATA")
+    scope = rights_scope_id or (
+        SYNTHETIC_RIGHTS_SCOPE if is_synthetic else OPERATOR_RIGHTS_SCOPE
+    )
     return CanonicalStore.for_provider(
         config.data_dir / "canonical",
         provider=provider,
         synthetic=is_synthetic,
         rights_scope_id=scope,
         lineage=lineage or {},
+    )
+
+
+def canonical_store_for_mode(config: LoadedConfig, *, synthetic: bool) -> CanonicalStore:
+    """Resolve the canonical store for the synthetic or configured provider mode."""
+
+    provider = "synthetic" if synthetic else str(_data_section(config).get("provider", "synthetic"))
+    is_synthetic = provider == "synthetic"
+    return canonical_store_for_config(
+        config,
+        provider=provider,
+        synthetic=is_synthetic,
+        rights_scope_id=SYNTHETIC_RIGHTS_SCOPE if is_synthetic else OPERATOR_RIGHTS_SCOPE,
     )
 
 
@@ -113,9 +129,9 @@ def plan_ingest(config: LoadedConfig, *, provider: str = "synthetic") -> dict[st
     """Dry-run plan with raw lineage, expected rows and conservative disk estimate."""
 
     if provider != "synthetic":
-        raise RightsError(
-            f"provider {provider!r} is not permitted for ingestion in M02; "
-            "written rights confirmation is required"
+        raise ConfigError(
+            f"provider {provider!r} canonical ingestion mapping is not implemented; "
+            "use `research real-pilot` for exploratory local real-data study"
         )
     manifest = load_synthetic_raw_manifest(config)
     synthetic_dir = _raw_manifest_path(config).parent

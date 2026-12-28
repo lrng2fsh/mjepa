@@ -16,6 +16,7 @@ type JsonObject = dict[str, JsonValue]
 type SyntheticMode = Literal["signal", "null"]
 
 SYNTHETIC_RIGHTS_SCOPE = "synthetic-local"
+OPERATOR_RIGHTS_SCOPE = "theta_v3-operator-authorized-local-2026-12-28"
 SYNTHETIC_SOURCE_ID = "synthetic"
 SYNTHETIC_SCHEMA_VERSION = "1.0.0"
 SYNTHETIC_SOURCE_REVISION = "synthetic-v1"

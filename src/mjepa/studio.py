@@ -228,7 +228,7 @@ def build_studio_report(
             "",
             "## Truthfulness notes",
             "",
-            "- Synthetic vs real is explicit; real data remains blocked without written rights.",
+            "- Synthetic vs real is explicit; real-research artifacts are labelled non-synthetic.",
             "- No trading or broker actions exist in this report or API.",
             "- No future actual values are displayed; calibration actuals only mature offline.",
             "- Negative and inconclusive results are preserved, not hidden.",

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from mjepa.config import load_config
-from mjepa.exceptions import GateError, RightsError
+from mjepa.exceptions import GateError
 from mjepa.shadow import (
     monitor_events,
     require_shadow_start_authorization,
@@ -59,7 +59,7 @@ def test_shadow_mock_replay_idempotent_truthful_and_starts_stopped(
     assert status["score_count"] == first["score_count"]
     assert Path(status["state_path"]).is_file()
 
-    with pytest.raises(RightsError, match="real shadow"):
+    with pytest.raises(GateError, match="not implemented"):
         run_shadow_replay(config, synthetic=False, state_dir=state_dir)
 
 
@@ -109,7 +109,7 @@ def test_shadow_monitoring_stop_conditions_and_no_auto_start() -> None:
     config = load_config(REPO_ROOT / "configs" / "v1.json")
     with pytest.raises(GateError, match="operator start"):
         require_shadow_start_authorization(config, explicit_operator_start=False)
-    with pytest.raises(RightsError, match="rights"):
+    with pytest.raises(GateError, match="not implemented"):
         require_shadow_start_authorization(config, explicit_operator_start=True)
     fake_config = {"limits": {"allow_real_data": True}}
     with pytest.raises(GateError, match="not implemented"):

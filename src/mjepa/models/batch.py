@@ -16,9 +16,9 @@ from torch import Tensor
 
 from ..config import config_raw
 from ..data.calendar import local_session_date
-from ..data.ingest import canonical_store_for_config
+from ..data.ingest import canonical_store_for_mode
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..features.dataset import SURFACE_SHAPE, _fold_feature_dir
 from ..features.labels import load_labels
 from ..provenance import sha256_file
@@ -152,8 +152,6 @@ class JEPADataset:
         horizons: Sequence[int] | None = None,
         max_cache_files: int = 32,
     ) -> None:
-        if not synthetic:
-            raise RightsError("real-data JEPA batches require written rights confirmation")
         raw = config_raw(config)
         data_cfg = raw["data"]
         eval_cfg = raw["evaluation"]
@@ -178,9 +176,7 @@ class JEPADataset:
             split_manifest = dict(split_loaded["manifest"])
             samples = list(split_loaded["samples"])
         except ConfigError:
-            store = canonical_store_for_config(
-                config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-            )
+            store = canonical_store_for_mode(config, synthetic=synthetic)
             result = write_split_samples(
                 config, store, fold_id=fold_id, synthetic=synthetic
             )

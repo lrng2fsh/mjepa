@@ -49,7 +49,7 @@ def test_api_check_contract_routes_and_local_only(tmp_config: Path) -> None:
     assert report["local_only"] is True
     assert report["default_bind"] == "127.0.0.1"
     assert report["forecast_contract_valid"] is True
-    assert report["rights_denied_default"] is True
+    assert report["rights_denied_default"] is False
     assert report["credentials_exposed"] is False
     assert report["no_future_actuals"] is True
     assert "GET /v1/health" in report["routes"]

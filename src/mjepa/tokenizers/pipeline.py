@@ -12,7 +12,7 @@ import numpy as np
 from ..config import config_raw
 from ..data.calendar import local_session_date
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..features.dataset import (
     SURFACE_FEATURE_VERSION,
     _fold_feature_dir,
@@ -52,16 +52,11 @@ def _split_manifest(
         loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         return dict(loaded["manifest"]), list(loaded["samples"])
     except ConfigError:
-        from ..data.ingest import canonical_store_for_config
+        from ..data.ingest import canonical_store_for_mode
 
         result = write_split_samples(
             config,
-            canonical_store_for_config(
-                config,
-                provider="synthetic",
-                synthetic=True,
-                rights_scope_id="synthetic-local",
-            ),
+            canonical_store_for_mode(config, synthetic=synthetic),
             fold_id=fold_id,
             synthetic=synthetic,
         )
@@ -277,8 +272,6 @@ def tokenize_fit(
     method: str = "kmeans",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data tokenizer fit requires written rights confirmation")
     raw = config_raw(config)
     token_cfg = raw["tokenization"]
     train_cfg = raw["train"]
@@ -415,8 +408,6 @@ def tokenize_audit(
     method: str = "kmeans",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data tokenizer audit requires written rights confirmation")
     out_dir = tokenizer_dir(config, fold_id, method=method, synthetic=synthetic)
     manifest_path = out_dir / "manifest.json"
     if not manifest_path.is_file():

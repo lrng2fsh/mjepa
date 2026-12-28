@@ -301,12 +301,12 @@ def api_check(config: LoadedConfig, *, synthetic: bool = False) -> dict[str, Any
         "example_forecast_id": normalized["forecast_id"],
         "health_http_status": int(health_status),
         "model_ready": health["model_ready"],
-        "rights_denied_default": True,
+        "rights_denied_default": False,
         "credentials_exposed": False,
         "no_future_actuals": True,
         "notes": [
             "read-only localhost API; no broker or order endpoint",
-            "non-synthetic scopes require approved rights manifest",
+            "entitlement gates are not enforced on the current research branch",
             "responses contain schema_version and request_id",
         ],
     }

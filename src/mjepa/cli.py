@@ -15,7 +15,6 @@ from .exceptions import ConfigError, MjepaError, exit_code_for_exception
 from .provenance import atomic_write_json
 from .providers import (
     ROUTE_SPECS,
-    ProviderRightsError,
     RightsPolicy,
     create_provider,
     summarize_raw_batch,
@@ -162,6 +161,11 @@ def build_parser() -> argparse.ArgumentParser:
     rpropose.add_argument("--config", required=True)
     rpropose.add_argument("--hypothesis", default="expansion")
     rpropose.add_argument("--dry-run", action="store_true")
+    rreal = research_sub.add_parser(
+        "real-pilot", help="restricted local real-data exploratory baseline smoke"
+    )
+    rreal.add_argument("--config", required=True)
+    rreal.add_argument("--raw-root", default="data/real_research_raw")
 
     world = subparsers.add_parser("world", help="synthetic residual scenario library")
     world_sub = world.add_subparsers(dest="world_command", required=True)
@@ -432,13 +436,13 @@ def _cmd_providers_probe(args: argparse.Namespace) -> int:
 
 def _cmd_data_ingest(args: argparse.Namespace) -> int:
     from .data.ingest import ingest_synthetic, plan_ingest
-    from .exceptions import RightsError
 
     config = load_config(Path(args.config))
     provider = str(args.provider)
     if provider != "synthetic":
-        raise RightsError(
-            f"provider {provider!r} ingestion requires written rights confirmation"
+        raise ConfigError(
+            f"provider {provider!r} canonical ingestion mapping is not implemented; "
+            "use `research real-pilot` for exploratory local real-data study"
         )
     if args.dry_run:
         _emit_json(plan_ingest(config, provider=provider))
@@ -471,10 +475,6 @@ def _cmd_data_audit(args: argparse.Namespace) -> int:
 
     config = load_config(Path(args.config))
     provider = str(args.provider)
-    if provider != "synthetic":
-        raise ProviderRightsError(
-            f"provider {provider!r} audit requires written rights confirmation"
-        )
     store = canonical_store_for_config(config, provider=provider)
     report = run_audit(store, config, build_snapshots=True, write_report=True)
     _emit_json(report)
@@ -482,24 +482,12 @@ def _cmd_data_audit(args: argparse.Namespace) -> int:
 
 
 def _cmd_splits_build(args: argparse.Namespace) -> int:
-    from .data.ingest import canonical_store_for_config
+    from .data.ingest import canonical_store_for_mode
     from .data.splits import write_split_samples
 
     config = load_config(Path(args.config))
-    synthetic = bool(args.synthetic)
-    provider = "synthetic" if synthetic else str(config.raw["data"]["provider"])  # type: ignore[index]
-    if synthetic and provider != "synthetic":
-        provider = "synthetic"
-    if not synthetic and provider != "synthetic":
-        raise ProviderRightsError(
-            "real-data splits require written rights confirmation and approved canonical data"
-        )
-    store = canonical_store_for_config(
-        config,
-        provider=provider,
-        synthetic=provider == "synthetic",
-        rights_scope_id="synthetic-local" if provider == "synthetic" else "BLOCKED_REAL_DATA",
-    )
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     result = write_split_samples(
         config,
         store,
@@ -672,6 +660,16 @@ def _cmd_research_propose(args: argparse.Namespace) -> int:
             hypothesis=str(args.hypothesis),
             dry_run=bool(args.dry_run),
         )
+    )
+    return 0
+
+
+def _cmd_research_real_pilot(args: argparse.Namespace) -> int:
+    from .real_research import run_real_pilot
+
+    config = load_config(Path(args.config))
+    _emit_json(
+        run_real_pilot(config, raw_root=str(args.raw_root))
     )
     return 0
 
@@ -935,6 +933,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_research_queue(args)
         if args.command == "research" and args.research_command == "propose":
             return _cmd_research_propose(args)
+        if args.command == "research" and args.research_command == "real-pilot":
+            return _cmd_research_real_pilot(args)
         if args.command == "registry" and args.registry_command == "init":
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":

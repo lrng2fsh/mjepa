@@ -5,10 +5,14 @@
 The operator attests that local storage, derived features and training are
 permitted while the ThetaData membership is active. The scoped record is
 `configs/data_rights_operator.json`, with review due 2026-12-31. This report
-uses only aggregate metadata from the existing `C:\Work\Trading\Data`
-DuckDB catalog and the ignored one-day probe under `data/real_pilot_probe/`.
-No new provider request, raw-data copy, model fitting, or sealed-holdout access
-occurred. The tracked `configs/v1.json` remains synthetic-only.
+uses aggregate metadata from the existing `C:\Work\Trading\Data` DuckDB
+catalog and the ignored local probe under `data/real_pilot_probe/`. After
+explicit operator instruction in chat to use the active subscription, 90
+bounded ThetaData SDK option requests were made locally (one-day probe plus
+nine additional XNYS sessions; ten sessions × three assets × three
+capabilities, under the 100-request config cap). Raw files remain ignored
+under `data/real_research_raw/`; no sealed-holdout access occurred. The
+tracked `configs/v1.json` remains synthetic-only.
 
 ## Coverage observed
 
@@ -52,17 +56,23 @@ support a separate exploratory index study only after its instrument and
 settlement rules are specified; it cannot stand in for the ETF pilot or G0.
 
 The full 20-session, three-asset, three-capability plan entails 180 SDK
-requests, exceeding the current 100-request cap. A staged request plan and
-specific execution approval are required before collecting additional days.
-No scientific gate is passed by this inventory.
+requests, exceeding the current 100-request cap. Ten sessions have been
+collected locally: January 2, 3, 4, 5, 8, 9, 10, 11, 12 and 16, 2024. The
+remaining 10 sessions would need 90 more requests and a raised cap. No
+scientific gate is passed by this inventory.
 
-### Proposed bounded acquisition stage
+An exploratory restricted pilot now runs on the ten local sessions:
 
-Use the first five XNYS sessions of 2024: January 2, 3, 4, 5 and 8. January 2
-already exists locally. For January 3–8, request quotes, first-order Greeks
-and open interest for SPY, QQQ and NVDA at 5-minute resolution where the SDK
-supports an interval: 4 days × 3 assets × 3 capabilities = **36 new requests**.
-Keep the first stage under a 100-request cap, one concurrent request, and the
-existing local byte/disk limits. Audit timestamp availability, contract keys,
-quote validity, per-session coverage and lineage before proposing the other
-15 sessions. Do not infer stock OHLCV from Greek `underlying_price`.
+```powershell
+python -m mjepa.cli research real-pilot --config configs/real_research.json
+```
+
+It builds 5-minute option-derived features from first-order Greeks, quotes and
+OI, trains/calibrates on chronological train/calibration sessions only, and
+evaluates B0/B1/ridge baselines on four held-out evaluation sessions. The
+report is written under ignored `artifacts/real_research/pilot_report.json`
+and explicitly marked `INCONCLUSIVE` / `REAL_RESTRICTED_EXPLORATORY_SMOKE`:
+underlying prices come from option-Greek `underlying_price` (not verified
+OHLCV), provider publication/availability timestamps are not supplied, and
+four evaluation sessions are far below the 60-session scientific gate.
+Do not infer stock OHLCV from Greek `underlying_price`.

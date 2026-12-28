@@ -130,9 +130,6 @@ def decision_check(
     synthetic: bool = False,
 ) -> dict[str, Any]:
     selected = active_provider(config, provider, mock=mock)
-    raw = config_raw(config)
-    if not synthetic and raw["mode"] != "synthetic":
-        raise RightsError("non-synthetic decision check requires approved rights")
     request = DecisionRequest(
         request_id="synthetic-decision-check-001",
         as_of=datetime.now(UTC).isoformat(),

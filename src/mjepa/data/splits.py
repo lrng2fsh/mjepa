@@ -18,7 +18,7 @@ from ..provenance import (
     canonical_json_sha256,
     sha256_bytes,
 )
-from ..types import LoadedConfig
+from ..types import OPERATOR_RIGHTS_SCOPE, LoadedConfig
 from .asof import write_asset_manifest_rows
 from .calendar import decision_times, local_session_date, session_bounds_open_close
 from .store import CanonicalStore
@@ -221,7 +221,7 @@ def build_split_samples(
     warmup_steps = int(data["feature_warmup_steps"])
     horizon_steps = [int(value) for value in data["horizon_steps"]]
     max_horizon = max(horizon_steps)
-    rights_scope_id = str(store.rights_scope_id or "BLOCKED_REAL_DATA")
+    rights_scope_id = str(store.rights_scope_id or OPERATOR_RIGHTS_SCOPE)
     all_roles_by_session: dict[str, list[str]] = {}
     for role, dates in roles.items():
         for session_date in dates:

@@ -10,7 +10,7 @@ from typing import Any
 import pyarrow.parquet as pq
 
 from ..config import config_raw
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..features.labels import load_labels
 from ..provenance import atomic_write_json, sha256_file
 from ..types import LoadedConfig
@@ -66,8 +66,6 @@ def evaluate_baselines(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data evaluation requires approved rights and G0 data")
     raw = config_raw(config)
     evaluation_cfg = raw["evaluation"]
     assert isinstance(evaluation_cfg, Mapping)

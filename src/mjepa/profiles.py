@@ -15,9 +15,9 @@ from sklearn.cluster import KMeans
 
 from .config import config_raw
 from .data.calendar import local_session_date
-from .data.ingest import canonical_store_for_config
+from .data.ingest import canonical_store_for_mode
 from .data.splits import load_split_samples, write_split_samples
-from .exceptions import ConfigError, RightsError
+from .exceptions import ConfigError
 from .features.dataset import _fold_feature_dir, _write_npz_deterministic
 from .features.labels import load_labels
 from .provenance import atomic_write_json, canonical_json_sha256
@@ -275,9 +275,7 @@ def _load_split(
         loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         return dict(loaded["manifest"]), [dict(row) for row in loaded["samples"]]
     except ConfigError:
-        store = canonical_store_for_config(
-            config, provider="synthetic", synthetic=True, rights_scope_id="synthetic-local"
-        )
+        store = canonical_store_for_mode(config, synthetic=synthetic)
         result = write_split_samples(config, store, fold_id=fold_id, synthetic=synthetic)
         manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
         loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
@@ -343,8 +341,6 @@ def fit_profiles(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data profiles require written rights confirmation")
     raw = config_raw(config)
     train_cfg = raw["train"]
     assert isinstance(train_cfg, Mapping)

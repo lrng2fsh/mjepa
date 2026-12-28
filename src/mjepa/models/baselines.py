@@ -17,9 +17,9 @@ from sklearn.linear_model import Ridge
 
 from ..config import config_raw
 from ..data.calendar import local_session_date
-from ..data.ingest import canonical_store_for_config
+from ..data.ingest import canonical_store_for_mode
 from ..data.splits import load_split_samples, write_split_samples
-from ..exceptions import ConfigError, RightsError
+from ..exceptions import ConfigError
 from ..features.dataset import SURFACE_FEATURE_VERSION, _fold_feature_dir
 from ..features.labels import load_labels
 from ..models.calibrate import (
@@ -195,8 +195,6 @@ def load_baseline_samples(
     fold_id: str = "D1",
     synthetic: bool = True,
 ) -> tuple[list[BaselineSample], dict[str, Any]]:
-    if not synthetic:
-        raise RightsError("real-data baseline training requires written rights confirmation")
     raw = config_raw(config)
     data_cfg = raw["data"]
     evaluation_cfg = raw["evaluation"]
@@ -206,7 +204,7 @@ def load_baseline_samples(
         split_loaded = load_split_samples(config, fold_id=fold_id, synthetic=synthetic)
         split_manifest = split_loaded["manifest"]
     except ConfigError:
-        store = canonical_store_for_config(config, provider="synthetic", synthetic=True)
+        store = canonical_store_for_mode(config, synthetic=synthetic)
         result = write_split_samples(config, store, fold_id=fold_id, synthetic=synthetic)
         import json
 
@@ -221,7 +219,12 @@ def load_baseline_samples(
         ts = row.get("decision_ts")
         if isinstance(ts, datetime):
             label_map[(str(row["asset_id"]), ts, int(row["horizon_steps"]))] = row
-    labels_manifest_path = config.data_dir / "labels" / f"{fold_id}_synthetic" / "manifest.json"
+    labels_manifest_path = (
+        config.data_dir
+        / "labels"
+        / f"{fold_id}_{'synthetic' if synthetic else 'real'}"
+        / "manifest.json"
+    )
     label_manifest_sha = (
         sha256_file(labels_manifest_path) if labels_manifest_path.is_file() else None
     )
@@ -236,12 +239,7 @@ def load_baseline_samples(
     feature_manifest_sha = (
         sha256_file(feature_manifest_path) if feature_manifest_path.is_file() else None
     )
-    store = canonical_store_for_config(
-        config,
-        provider="synthetic",
-        synthetic=True,
-        rights_scope_id="synthetic-local",
-    )
+    store = canonical_store_for_mode(config, synthetic=synthetic)
     bars_by_key = _load_bars_for_past(store, [])
     grouped_samples: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for sample in samples:
@@ -771,8 +769,6 @@ def train_baselines(
     models: str = "all",
     synthetic: bool = True,
 ) -> dict[str, Any]:
-    if not synthetic:
-        raise RightsError("real-data baseline training requires written rights confirmation")
     raw = config_raw(config)
     data_cfg = raw["data"]
     train_cfg = raw["train"]

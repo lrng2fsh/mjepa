@@ -12,7 +12,7 @@ import pyarrow.compute as pc
 from ..config import config_raw
 from ..exceptions import ConfigError
 from ..provenance import canonical_json_sha256, canonical_json_text
-from ..types import LoadedConfig
+from ..types import OPERATOR_RIGHTS_SCOPE, LoadedConfig
 from .calendar import decision_times, local_session_date
 from .schemas import FEATURE_VERSION, SNAPSHOT_MANIFEST_SCHEMA, format_utc, parse_utc
 from .store import CanonicalStore
@@ -636,7 +636,7 @@ def _config_defaults(config: LoadedConfig) -> tuple[int, bool, str]:
         raise ConfigError("config.data is missing")
     max_age = int(data["max_quote_age_seconds"])
     synthetic = raw.get("mode") == "synthetic"
-    rights_scope_id = "synthetic-local" if synthetic else "BLOCKED_REAL_DATA"
+    rights_scope_id = "synthetic-local" if synthetic else OPERATOR_RIGHTS_SCOPE
     return max_age, synthetic, rights_scope_id
 
 
