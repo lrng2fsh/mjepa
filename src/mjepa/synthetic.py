@@ -7,17 +7,27 @@ canonical option/Greek implementation arrives in M03.
 
 from __future__ import annotations
 
+import hashlib
 import math
+import os
+import shutil
+import tempfile
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
 from .config import config_raw
-from .exceptions import ValidationError
-from .provenance import atomic_write_json, atomic_write_jsonl, canonical_json_sha256
+from .exceptions import BudgetError, ValidationError
+from .provenance import (
+    canonical_json_bytes,
+    canonical_json_sha256,
+    canonical_json_text,
+    sha256_bytes,
+)
 from .types import (
     SYNTHETIC_ASSETS,
     SYNTHETIC_RIGHTS_SCOPE,
@@ -41,7 +51,16 @@ SECONDS_PER_YEAR = 31_536_000.0  # ACT/365F
 NY_ZONE = ZoneInfo("America/New_York")
 
 STRIKE_LOG_OFFSETS = (-0.08, -0.04, 0.0, 0.03, 0.07)
-EXPIRY_OFFSET_DAYS = (1, 7, 21, 45)
+EXPIRY_GRID_FIRST_OFFSET_DAYS = 1
+EXPIRY_GRID_STEP_DAYS = 14
+LISTING_LEAD_DAYS = 45
+OUTPUT_FILE_NAMES = (
+    "underlying_bars.jsonl",
+    "option_quotes.jsonl",
+    "leakage_sentinel.jsonl",
+    "events.jsonl",
+    "manifest.json",
+)
 
 
 def _norm_cdf(x: float) -> float:
@@ -293,6 +312,68 @@ def _generate_bars_for_asset(
     return bars
 
 
+def _option_listings_for_asset(
+    *,
+    asset_index: int,
+    bars: list[dict[str, Any]],
+    schedule: list[dict[str, Any]],
+    config: LoadedConfig,
+    seed: int,
+) -> list[dict[str, Any]]:
+    """Build fixed-expiry, fixed-strike listing periods for one synthetic asset."""
+
+    raw = config_raw(config)
+    surface = raw["surface"]
+    assert isinstance(surface, dict)
+    max_tte_days = float(surface["tte_days_edges"][-1])
+    session_dates = [date.fromisoformat(str(session["session_date"])) for session in schedule]
+    first_session_date = session_dates[0]
+    last_session_date = session_dates[-1]
+    first_close_by_date: dict[date, float] = {}
+    for bar in bars:
+        session_date = bar["session_date"]
+        if isinstance(session_date, date) and session_date not in first_close_by_date:
+            first_close_by_date[session_date] = float(bar["close"])
+
+    max_expiry_date = last_session_date + timedelta(days=int(math.ceil(max_tte_days)))
+    listings: list[dict[str, Any]] = []
+    expiry_date = first_session_date + timedelta(days=EXPIRY_GRID_FIRST_OFFSET_DAYS)
+    expiry_index = 0
+    while expiry_date <= max_expiry_date:
+        listing_threshold = expiry_date - timedelta(days=LISTING_LEAD_DAYS)
+        target = max(listing_threshold, first_session_date)
+        listing_session_date = next(
+            (session_date for session_date in session_dates if session_date >= target),
+            None,
+        )
+        if listing_session_date is not None and listing_session_date <= last_session_date:
+            reference_spot = first_close_by_date.get(listing_session_date)
+            if reference_spot is None:
+                raise RuntimeError("missing reference bar for synthetic option listing")
+            strikes: list[tuple[float, int]] = []
+            for strike_index, log_offset in enumerate(STRIKE_LOG_OFFSETS):
+                jitter = (
+                    (_mix(seed, asset_index, expiry_index, strike_index) % 7) - 3
+                ) * 0.003
+                strike = max(0.5, round(reference_spot * math.exp(log_offset + jitter), 2))
+                strikes.append((strike, int(round(strike * 1000.0))))
+            expiry_dt = datetime.combine(
+                expiry_date, time(16, 0), tzinfo=NY_ZONE
+            ).astimezone(UTC)
+            listings.append(
+                {
+                    "expiry_index": expiry_index,
+                    "expiry_date": expiry_date,
+                    "expiry_dt": expiry_dt,
+                    "listing_session_date": listing_session_date,
+                    "strikes": strikes,
+                }
+            )
+        expiry_index += 1
+        expiry_date += timedelta(days=EXPIRY_GRID_STEP_DAYS)
+    return listings
+
+
 def _option_rows(
     *,
     bars_by_asset: dict[str, list[dict[str, Any]]],
@@ -303,10 +384,20 @@ def _option_rows(
 ) -> Iterator[dict[str, Any]]:
     raw = config_raw(config)
     data = raw["data"]
+    surface = raw["surface"]
     assert isinstance(data, dict)
+    assert isinstance(surface, dict)
     multiplier = int(data["standard_multiplier"])
+    max_tte_days = float(surface["tte_days_edges"][-1])
     for asset_index, asset_id in enumerate(SYNTHETIC_ASSETS):
         bars = bars_by_asset[asset_id]
+        listings = _option_listings_for_asset(
+            asset_index=asset_index,
+            bars=bars,
+            schedule=schedule,
+            config=config,
+            seed=seed,
+        )
         for bar in bars:
             spot = float(bar["close"])
             event_dt: datetime = bar["event_dt"]
@@ -319,24 +410,24 @@ def _option_rows(
                 str(schedule[session_index - 1]["session_date"]) if session_index > 0 else None
             )
             pressure = float(bar["vol_pressure"])
-            for expiry_index, offset_days in enumerate(EXPIRY_OFFSET_DAYS):
-                expiry_date = session_date + timedelta(days=offset_days)
-                expiry_dt = datetime.combine(
-                    expiry_date, time(16, 0), tzinfo=NY_ZONE
-                ).astimezone(UTC)
+            for listing in listings:
+                listing_session_date: date = listing["listing_session_date"]
+                if session_date < listing_session_date:
+                    continue
+                expiry_date: date = listing["expiry_date"]
+                expiry_dt: datetime = listing["expiry_dt"]
                 tte_seconds = (expiry_dt - event_dt).total_seconds()
                 if tte_seconds <= 0.0:
                     continue
+                tte_days = tte_seconds / 86_400.0
+                if tte_days > max_tte_days:
+                    continue
                 tte_years = tte_seconds / SECONDS_PER_YEAR
-                for strike_index, log_offset in enumerate(STRIKE_LOG_OFFSETS):
-                    jitter = (
-                        (_mix(seed, asset_index, session_index, expiry_index, strike_index) % 7)
-                        - 3
-                    ) * 0.003
-                    strike = max(0.5, round(spot * math.exp(log_offset + jitter), 2))
-                    strike_mills = int(round(strike * 1000.0))
+                expiry_index = int(listing["expiry_index"])
+                strikes: list[tuple[float, int]] = listing["strikes"]
+                for strike_index, (strike, strike_mills) in enumerate(strikes):
                     moneyness = math.log(strike / spot)
-                    term_iv = 0.18 + 0.025 * math.sqrt(float(offset_days) / 30.0)
+                    term_iv = 0.18 + 0.025 * math.sqrt(max(1.0, tte_days) / 30.0)
                     skew = 1.0 - 0.16 * moneyness
                     signal_adjustment = (0.04 * pressure) if mode == "signal" else 0.0
                     iv = min(2.0, max(0.05, term_iv * skew + signal_adjustment))
@@ -441,6 +532,7 @@ def _option_rows(
                             "right": right,
                             "expiry": expiry_date.isoformat(),
                             "strike_mills": strike_mills,
+                            "listing_session_date": listing_session_date.isoformat(),
                             "multiplier": multiplier,
                             "exercise_style": "european",
                             "settlement_type": "cash",
@@ -550,6 +642,120 @@ def _file_entry(name: str, sha256: str, rows: int, byte_count: int) -> dict[str,
     return {"sha256": sha256, "rows": rows, "bytes": byte_count}
 
 
+def _disk_cap_bytes(config: LoadedConfig) -> int:
+    raw = config_raw(config)
+    limits = raw["limits"]
+    assert isinstance(limits, dict)
+    return int(float(limits["max_disk_gb_decimal"]) * 1_000_000_000)
+
+
+def _existing_ancestor(path: Path) -> Path:
+    current = path
+    while not current.exists() and current != current.parent:
+        current = current.parent
+    return current
+
+
+def _managed_usage_bytes(config: LoadedConfig, output_dir: Path) -> int:
+    """Count managed data/artifact bytes, excluding files this run will replace."""
+
+    roots = (config.data_dir.resolve(), config.artifact_dir.resolve())
+    seen: set[Path] = set()
+    total = 0
+    for root in roots:
+        if not root.exists():
+            continue
+        for path in root.rglob("*"):
+            if not path.is_file():
+                continue
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            try:
+                total += path.stat().st_size
+            except OSError as exc:
+                raise BudgetError(f"cannot inspect managed disk usage: {path}") from exc
+    if output_dir.exists():
+        for name in OUTPUT_FILE_NAMES:
+            existing = output_dir / name
+            if existing.is_file():
+                total -= existing.stat().st_size
+    return max(0, total)
+
+
+def _stage_jsonl(
+    path: Path,
+    rows: Iterator[dict[str, Any]],
+    *,
+    max_bytes: int,
+    available_free_bytes: int,
+) -> tuple[Path, str, int, int]:
+    if max_bytes < 0 or available_free_bytes < 0:
+        raise BudgetError("synthetic output exceeds configured disk quota")
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+        )
+    except OSError as exc:
+        raise BudgetError(f"cannot stage synthetic output {path}: {exc}") from exc
+    tmp_path = Path(tmp_name)
+    digest = hashlib.sha256()
+    size = 0
+    count = 0
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            for row in rows:
+                line = canonical_json_bytes(dict(row)) + b"\n"
+                if size + len(line) > max_bytes:
+                    raise BudgetError(
+                        f"synthetic output would exceed disk quota (max {max_bytes} bytes)"
+                    )
+                if size + len(line) > available_free_bytes:
+                    raise BudgetError("insufficient free disk space for synthetic output")
+                handle.write(line)
+                digest.update(line)
+                size += len(line)
+                count += 1
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return tmp_path, digest.hexdigest(), count, size
+
+
+def _stage_bytes(
+    path: Path,
+    data: bytes,
+    *,
+    max_bytes: int,
+    available_free_bytes: int,
+) -> tuple[Path, str]:
+    if len(data) > max_bytes:
+        raise BudgetError(
+            f"synthetic output would exceed disk quota (max {max_bytes} bytes)"
+        )
+    if len(data) > available_free_bytes:
+        raise BudgetError("insufficient free disk space for synthetic output")
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+        )
+    except OSError as exc:
+        raise BudgetError(f"cannot stage synthetic manifest {path}: {exc}") from exc
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return tmp_path, sha256_bytes(data)
+
+
 def generate_synthetic_fixture(
     config: LoadedConfig,
     *,
@@ -568,6 +774,18 @@ def generate_synthetic_fixture(
     if mode not in {"signal", "null"}:
         raise ValidationError("mode must be 'signal' or 'null'")
 
+    output_dir = config.data_dir / "synthetic"
+    cap_bytes = _disk_cap_bytes(config)
+    baseline_bytes = _managed_usage_bytes(config, output_dir)
+    if baseline_bytes >= cap_bytes:
+        raise BudgetError(
+            f"configured disk quota {cap_bytes} bytes already reached by managed data "
+            f"({baseline_bytes} bytes)"
+        )
+    free_bytes = int(shutil.disk_usage(_existing_ancestor(output_dir)).free)
+    if free_bytes <= 0:
+        raise BudgetError("insufficient free disk space for synthetic output")
+
     schedule = _session_schedule(sessions)
     rng = np.random.default_rng(seed)
     bars_by_asset: dict[str, list[dict[str, Any]]] = {}
@@ -580,9 +798,6 @@ def generate_synthetic_fixture(
             seed=seed,
             rng=rng,
         )
-
-    output_dir = config.data_dir / "synthetic"
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     def bar_rows() -> Iterator[dict[str, Any]]:
         for asset_id in SYNTHETIC_ASSETS:
@@ -611,99 +826,135 @@ def generate_synthetic_fixture(
         "events.jsonl": (_events_rows(schedule, mode, seed), None),
     }
 
+    created_output_dir = not output_dir.exists()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    staged_paths: list[Path] = []
     files_manifest: dict[str, Any] = {}
     file_hashes: dict[str, str] = {}
     row_counts: dict[str, int] = {}
-    for name, (rows_iter, expected_rows) in file_specs.items():
-        path = output_dir / name
-        if expected_rows is not None:
-            # Materialize only tiny exact-count bar rows for a clear row_count.
-            materialized = list(rows_iter)
-            row_count = len(materialized)
-            if row_count != expected_rows:
-                raise RuntimeError("synthetic bar row count mismatch")
-            rows_for_file: Iterator[dict[str, Any]] = iter(materialized)
-            digest, byte_count = atomic_write_jsonl(path, rows_for_file)
-        else:
-            # Count while streaming to keep large optional 60-session files bounded.
-            row_count_holder = [0]
+    staged_total = 0
+    try:
+        for name, (rows_iter, expected_rows) in file_specs.items():
+            path = output_dir / name
+            remaining_cap = cap_bytes - baseline_bytes - staged_total
+            remaining_free = free_bytes - staged_total
+            if expected_rows is not None:
+                # Materialize only tiny exact-count bar rows for a clear row_count.
+                materialized = list(rows_iter)
+                if len(materialized) != expected_rows:
+                    raise RuntimeError("synthetic bar row count mismatch")
+                tmp_path, digest, row_count, byte_count = _stage_jsonl(
+                    path,
+                    iter(materialized),
+                    max_bytes=remaining_cap,
+                    available_free_bytes=remaining_free,
+                )
+            else:
+                tmp_path, digest, row_count, byte_count = _stage_jsonl(
+                    path,
+                    rows_iter,
+                    max_bytes=remaining_cap,
+                    available_free_bytes=remaining_free,
+                )
+            staged_paths.append(tmp_path)
+            staged_total += byte_count
+            file_hashes[name] = digest
+            row_counts[name] = row_count
+            files_manifest[name] = _file_entry(name, digest, row_count, byte_count)
 
-            def counted(
-                source: Iterator[dict[str, Any]] = rows_iter,
-                holder: list[int] = row_count_holder,
-            ) -> Iterator[dict[str, Any]]:
-                for row in source:
-                    holder[0] += 1
-                    yield row
-
-            digest, byte_count = atomic_write_jsonl(path, counted())
-            row_count = row_count_holder[0]
-        file_hashes[name] = digest
-        row_counts[name] = row_count
-        files_manifest[name] = _file_entry(name, digest, row_count, byte_count)
-
-    content_descriptor: dict[str, Any] = {
-        "mode": mode,
-        "seed": seed,
-        "sessions": sessions,
-        "assets": list(SYNTHETIC_ASSETS),
-        "config_sha256": config.sha256,
-        "files": {name: entry["sha256"] for name, entry in sorted(files_manifest.items())},
-        "row_counts": dict(sorted(row_counts.items())),
-    }
-    content_sha256 = canonical_json_sha256(content_descriptor)
-
-    session_details = [
-        {
-            "session_index": int(session["session_index"]),
-            "session_date": str(session["session_date"]),
-            "open_ts": str(session["open_ts"]),
-            "close_ts": str(session["close_ts"]),
-            "num_bars": int(session["num_bars"]),
-            "is_early_close": bool(session["is_early_close"]),
+        content_descriptor: dict[str, Any] = {
+            "mode": mode,
+            "seed": seed,
+            "sessions": sessions,
+            "assets": list(SYNTHETIC_ASSETS),
+            "config_sha256": config.sha256,
+            "files": {
+                name: entry["sha256"] for name, entry in sorted(files_manifest.items())
+            },
+            "row_counts": dict(sorted(row_counts.items())),
         }
-        for session in schedule
-    ]
-    manifest: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
-        "artifact_type": "synthetic_fixture",
-        "generator": {
-            "name": GENERATOR_NAME,
-            "version": GENERATOR_VERSION,
-            "rng": "numpy.random.default_rng / PCG64",
-            "numpy_version": np.__version__,
-            "deterministic": True,
-            "wall_clock_included": False,
-        },
-        "synthetic": True,
-        "real_data_used": False,
-        "rights_scope_id": SYNTHETIC_RIGHTS_SCOPE,
-        "config_sha256": config.sha256,
-        "mode": mode,
-        "seed": seed,
-        "sessions": sessions,
-        "start_date": SYNTHETIC_START_DATE,
-        "assets": list(SYNTHETIC_ASSETS),
-        "calendar": {
-            "id": "XNYS",
-            "timezone": "America/New_York",
-            "sessions": session_details,
-        },
-        "files": files_manifest,
-        "row_counts": row_counts,
-        "content_sha256": content_sha256,
-        "notes": [
-            "All identities, prices, quotes, Greeks and events are fictitious synthetic data.",
-            "leakage_sentinel rows need available_ts > decision_ts; never use at decision time.",
-            "open_interest is the prior-session report available at the session open.",
-            "No licensed market records are included.",
-        ],
-    }
-    manifest_path = output_dir / "manifest.json"
-    manifest_sha256 = atomic_write_json(manifest_path, manifest, canonical=True)
+        content_sha256 = canonical_json_sha256(content_descriptor)
+
+        session_details = [
+            {
+                "session_index": int(session["session_index"]),
+                "session_date": str(session["session_date"]),
+                "open_ts": str(session["open_ts"]),
+                "close_ts": str(session["close_ts"]),
+                "num_bars": int(session["num_bars"]),
+                "is_early_close": bool(session["is_early_close"]),
+            }
+            for session in schedule
+        ]
+        manifest: dict[str, Any] = {
+            "schema_version": SCHEMA_VERSION,
+            "artifact_type": "synthetic_fixture",
+            "generator": {
+                "name": GENERATOR_NAME,
+                "version": GENERATOR_VERSION,
+                "rng": "numpy.random.default_rng / PCG64",
+                "numpy_version": np.__version__,
+                "deterministic": True,
+                "wall_clock_included": False,
+            },
+            "synthetic": True,
+            "real_data_used": False,
+            "rights_scope_id": SYNTHETIC_RIGHTS_SCOPE,
+            "config_sha256": config.sha256,
+            "mode": mode,
+            "seed": seed,
+            "sessions": sessions,
+            "start_date": SYNTHETIC_START_DATE,
+            "assets": list(SYNTHETIC_ASSETS),
+            "calendar": {
+                "id": "XNYS",
+                "timezone": "America/New_York",
+                "sessions": session_details,
+            },
+            "files": files_manifest,
+            "row_counts": row_counts,
+            "content_sha256": content_sha256,
+            "notes": [
+                "All identities, prices, quotes, Greeks and events are fictitious synthetic data.",
+                "leakage_sentinel rows need available_ts > decision_ts; never use at decision.",
+                "open_interest is the prior-session report available at the session open.",
+                "No licensed market records are included.",
+            ],
+        }
+        manifest_path = output_dir / "manifest.json"
+        manifest_bytes = (canonical_json_text(manifest) + "\n").encode("utf-8")
+        manifest_tmp, manifest_sha256 = _stage_bytes(
+            manifest_path,
+            manifest_bytes,
+            max_bytes=cap_bytes - baseline_bytes - staged_total,
+            available_free_bytes=free_bytes - staged_total,
+        )
+        staged_paths.append(manifest_tmp)
+        staged_total += len(manifest_bytes)
+        if baseline_bytes + staged_total > cap_bytes:
+            raise BudgetError(
+                f"synthetic output would exceed disk quota (max {cap_bytes} bytes)"
+            )
+
+        # All files are staged within quota; publish data files first, manifest last.
+        for name in OUTPUT_FILE_NAMES:
+            source = next(
+                path for path in staged_paths if path.name.startswith(f".{name}.")
+            )
+            os.replace(source, output_dir / name)
+        staged_paths.clear()
+    except Exception:
+        for tmp_path in staged_paths:
+            tmp_path.unlink(missing_ok=True)
+        if created_output_dir and output_dir.exists():
+            try:
+                output_dir.rmdir()
+            except OSError:
+                pass
+        raise
     return SyntheticGenerationResult(
         output_dir=output_dir,
-        manifest_path=manifest_path,
+        manifest_path=output_dir / "manifest.json",
         manifest_sha256=manifest_sha256,
         content_sha256=content_sha256,
         file_hashes=file_hashes,

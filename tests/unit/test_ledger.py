@@ -51,6 +51,8 @@ def test_ledger_update_round_trip(tmp_path: Path) -> None:
         update_milestone_status(ledger, "M99", "PLANNED")
     with pytest.raises(ConfigError):
         update_milestone_status(ledger, "M00", "NOT_A_STATUS")
+    with pytest.raises(ConfigError):
+        update_milestone_status(ledger, "M00", "PLANNED", approved_gate="INVALID")
     broken = copy.deepcopy(ledger)
     broken["milestones"]["M00"]["status"] = "UNKNOWN"
     with pytest.raises(ConfigError):
@@ -59,3 +61,45 @@ def test_ledger_update_round_trip(tmp_path: Path) -> None:
     broken["unexpected"] = 1
     with pytest.raises(ConfigError):
         validate_status_ledger(broken)
+
+
+def test_require_gate_approved_checks_milestone_specific_approval() -> None:
+    ledger = load_status_ledger(REPO_ROOT / "research" / "status.json")
+
+    # A global engineering approval for M00 must not unlock another pending milestone.
+    global_only = copy.deepcopy(ledger)
+    global_only["approved_gates"]["engineering"]["status"] = "APPROVED"
+    with pytest.raises(GateError, match="approved_gate"):
+        require_gate_approved(global_only, "M00", "engineering")
+    with pytest.raises(GateError, match="approved_gate"):
+        require_gate_approved(global_only, "M01", "engineering")
+
+    # Even if M01 is marked ENGINEERING_PASS, its own approved_gate must be approved.
+    pending_m01 = copy.deepcopy(global_only)
+    pending_m01["milestones"]["M01"]["status"] = "ENGINEERING_PASS"
+    pending_m01["milestones"]["M01"]["approved_gate"] = "PENDING"
+    with pytest.raises(GateError, match="approved_gate"):
+        require_gate_approved(pending_m01, "M01", "engineering")
+
+    approved_m00 = copy.deepcopy(global_only)
+    approved_m00["milestones"]["M00"]["approved_gate"] = "ENGINEERING_PASS"
+    require_gate_approved(approved_m00, "M00", "engineering")
+    with pytest.raises(GateError, match="scientific gate is not approved"):
+        require_gate_approved(approved_m00, "M00", "scientific")
+    with pytest.raises(GateError, match="scientific gate is not approved"):
+        require_gate_approved(ledger, "M00", "scientific")
+
+    wrong_milestone_gate = copy.deepcopy(approved_m00)
+    wrong_milestone_gate["approved_gates"]["scientific"]["status"] = "APPROVED"
+    with pytest.raises(GateError, match="does not approve"):
+        require_gate_approved(wrong_milestone_gate, "M00", "scientific")
+
+    scientific = copy.deepcopy(approved_m00)
+    scientific["approved_gates"]["scientific"]["status"] = "APPROVED"
+    scientific["milestones"]["M00"]["status"] = "SCIENTIFIC_PASS"
+    scientific["milestones"]["M00"]["approved_gate"] = "SCIENTIFIC_PASS"
+    require_gate_approved(scientific, "M00", "scientific")
+    with pytest.raises(GateError, match="does not approve"):
+        require_gate_approved(scientific, "M00", "engineering")
+    with pytest.raises(GateError, match="unknown gate"):
+        require_gate_approved(scientific, "M00", "unknown")

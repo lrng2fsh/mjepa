@@ -8,15 +8,15 @@
   "row_counts": {
     "underlying_bars.jsonl": 702,
     "leakage_sentinel.jsonl": 693,
-    "option_quotes.jsonl": 28080,
+    "option_quotes.jsonl": 25710,
     "events.jsonl": 0
   },
   "file_hashes": {
     "underlying_bars.jsonl": "eb0552d3c12080f6774a686b607bbb7752a660bd67acb5702f8abb6dd3d58b1f",
-    "option_quotes.jsonl": "469086c17425cc8f043031bd7378abf8526f1df2677e5d18f22031e18c3eb33e",
+    "option_quotes.jsonl": "1b88f4e99aa5cc7b6c25525603d906a10eb59cb4606c3b8b2e9196100f969bcc",
     "leakage_sentinel.jsonl": "d16fedda09d5ae699c7039039fcdf4a9ca39124e93fc9b41611584c3c7322af6",
     "events.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "content_sha256": "9ee75f907c86a33f8618ad9d2435f135af5d7852f959e20405caab43750f4582",
-  "manifest_sha256": "8653eb54d7c0f613a0a686e95fd193c848224a78c96e4429c3100bab59f4782b"
+  "content_sha256": "6dcf731ec6c4a674909b0cae525c19f1c642da56903cb908bfe02ac9156cd52a",
+  "manifest_sha256": "b6c5d09705641e24f4c0f4d0d5b09cf777bc4f535d2c1450e49af15347068a66"
 }

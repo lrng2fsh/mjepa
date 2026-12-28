@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from mjepa.config import load_config
-from mjepa.exceptions import ValidationError
+from mjepa.exceptions import BudgetError, ValidationError
 from mjepa.provenance import sha256_file
 from mjepa.synthetic import (
     _events_rows,
@@ -194,6 +194,84 @@ def test_fixture_rows_masks_staleness_and_point_in_time(tmp_path: Path) -> None:
         assert sentinel["available_ts"] > sentinel["decision_ts"]
         assert sentinel["future_ts"] == sentinel["available_ts"]
         assert math.isfinite(sentinel["value"])
+
+
+def test_option_contracts_repeat_with_fixed_strikes_and_expiries(tmp_path: Path) -> None:
+    result = _generate(tmp_path / "contracts", sessions=3, seed=42, mode="signal")
+    quotes = [
+        json.loads(line)
+        for line in (result.output_dir / "option_quotes.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    counts: dict[str, int] = {}
+    sessions_by_contract: dict[str, set[str]] = {}
+    strikes_by_contract: dict[str, set[int]] = {}
+    expiries_by_contract: dict[str, set[str]] = {}
+    for quote in quotes:
+        contract_id = quote["instrument_id"]
+        counts[contract_id] = counts.get(contract_id, 0) + 1
+        sessions_by_contract.setdefault(contract_id, set()).add(quote["session_date"])
+        strikes_by_contract.setdefault(contract_id, set()).add(quote["strike_mills"])
+        expiries_by_contract.setdefault(contract_id, set()).add(quote["expiry"])
+    assert counts
+    assert all(len(strikes) == 1 for strikes in strikes_by_contract.values())
+    assert all(len(expiries) == 1 for expiries in expiries_by_contract.values())
+    assert max(counts.values()) > 100
+    assert any(len(session_set) > 1 for session_set in sessions_by_contract.values())
+    # Each active listing keeps the same fixed strike set across observations.
+    strikes_by_listing: dict[tuple[str, str, str], set[int]] = {}
+    for quote in quotes:
+        key = (quote["asset_id"], quote["expiry"], quote["right"])
+        strikes_by_listing.setdefault(key, set()).add(quote["strike_mills"])
+    assert strikes_by_listing
+    assert all(len(strikes) == 5 for strikes in strikes_by_listing.values())
+
+
+def test_synthetic_generation_enforces_disk_cap_before_publish(tmp_path: Path, monkeypatch) -> None:
+    config_path = write_config_with_mutation(
+        tmp_path / "tiny-cap",
+        lambda c: c["limits"].__setitem__("max_disk_gb_decimal", 1e-9),
+    )
+    config = load_config(config_path)
+    with pytest.raises(BudgetError, match="disk quota"):
+        generate_synthetic_fixture(config, sessions=1, seed=42, mode="signal")
+    output_dir = config.data_dir / "synthetic"
+    assert not (output_dir / "manifest.json").exists()
+    assert not (output_dir / "option_quotes.jsonl").exists()
+    if output_dir.exists():
+        assert list(output_dir.iterdir()) == []
+
+    # Existing managed data counts against the same quota, even before writing.
+    existing_case = tmp_path / "existing-usage"
+    existing_config_path = write_config_with_mutation(
+        existing_case,
+        lambda c: c["limits"].__setitem__("max_disk_gb_decimal", 10_000 / 1_000_000_000),
+    )
+    existing_config = load_config(existing_config_path)
+    existing_config.data_dir.mkdir(parents=True, exist_ok=True)
+    (existing_config.data_dir / "existing.bin").write_bytes(b"x" * 20_000)
+    with pytest.raises(BudgetError, match="disk quota"):
+        generate_synthetic_fixture(existing_config, sessions=1, seed=42, mode="signal")
+    assert not (existing_config.data_dir / "synthetic" / "manifest.json").exists()
+
+    # Free-space failure also fails closed before creating output files.
+    free_case = tmp_path / "free-space"
+    free_config_path = write_config_with_mutation(
+        free_case,
+        lambda c: c["limits"].__setitem__("max_disk_gb_decimal", 1.0),
+    )
+    free_config = load_config(free_config_path)
+
+    class TinyUsage:
+        total = 1_000_000_000
+        used = 1_000_000_000
+        free = 0
+
+    monkeypatch.setattr("mjepa.synthetic.shutil.disk_usage", lambda path: TinyUsage())
+    with pytest.raises(BudgetError, match="free disk space"):
+        generate_synthetic_fixture(free_config, sessions=1, seed=42, mode="signal")
+    assert not (free_config.data_dir / "synthetic" / "manifest.json").exists()
 
 
 def test_events_and_corporate_action_for_longer_generation() -> None:

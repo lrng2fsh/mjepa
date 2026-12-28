@@ -24,6 +24,22 @@ VALID_STATUSES = frozenset(
 
 PENDING_GATE = "PENDING"
 
+APPROVED_GATE_VALUES = {
+    "engineering": frozenset({"ENGINEERING_PASS"}),
+    "scientific": frozenset({"SCIENTIFIC_PASS"}),
+    "rights": frozenset({"RIGHTS_APPROVED"}),
+}
+
+GATE_STATUS_REQUIREMENTS = {
+    "engineering": frozenset({"ENGINEERING_PASS", "SCIENTIFIC_PASS"}),
+    "scientific": frozenset({"SCIENTIFIC_PASS"}),
+    "rights": frozenset({"ENGINEERING_PASS", "SCIENTIFIC_PASS"}),
+}
+
+VALID_APPROVED_GATES = frozenset(
+    {PENDING_GATE, "ENGINEERING_PASS", "SCIENTIFIC_PASS", "RIGHTS_APPROVED", "REJECTED", "BLOCKED"}
+)
+
 
 def validate_status_ledger(ledger: Any) -> dict[str, Any]:
     """Validate a minimal status ledger structure."""
@@ -50,13 +66,7 @@ def validate_status_ledger(ledger: Any) -> dict[str, Any]:
         status = entry.get("status")
         if status not in VALID_STATUSES:
             raise ConfigError(f"invalid status for {milestone_id}: {status!r}")
-        if entry.get("approved_gate") not in {
-            PENDING_GATE,
-            "ENGINEERING_PASS",
-            "SCIENTIFIC_PASS",
-            "REJECTED",
-            "BLOCKED",
-        }:
+        if entry.get("approved_gate") not in VALID_APPROVED_GATES:
             raise ConfigError(f"invalid approved_gate for {milestone_id}")
     gates = ledger["approved_gates"]
     if not isinstance(gates, dict):
@@ -92,6 +102,8 @@ def update_milestone_status(
 
     if status not in VALID_STATUSES:
         raise ConfigError(f"invalid status: {status!r}")
+    if approved_gate not in VALID_APPROVED_GATES:
+        raise ConfigError(f"invalid approved_gate: {approved_gate!r}")
     updated = copy.deepcopy(validate_status_ledger(ledger))
     milestones = updated["milestones"]
     if milestone_id not in milestones:
@@ -101,12 +113,14 @@ def update_milestone_status(
     entry["approved_gate"] = approved_gate
     if evidence is not None:
         entry["evidence"] = list(evidence)
-    return updated
+    return validate_status_ledger(updated)
 
 
 def require_gate_approved(ledger: dict[str, Any], milestone_id: str, gate: str) -> None:
-    """Fail closed unless an explicit reviewer/operator gate approval is recorded."""
+    """Fail closed unless this milestone and the requested gate are both approved."""
 
+    if gate not in APPROVED_GATE_VALUES:
+        raise GateError(f"unknown gate: {gate}")
     validated = validate_status_ledger(ledger)
     gates = validated["approved_gates"]
     if gate not in gates or gates[gate].get("status") != "APPROVED":
@@ -114,9 +128,17 @@ def require_gate_approved(ledger: dict[str, Any], milestone_id: str, gate: str) 
     milestone = validated["milestones"].get(milestone_id)
     if milestone is None:
         raise GateError(f"unknown milestone: {milestone_id}")
-    if milestone.get("status") not in {"ENGINEERING_PASS", "SCIENTIFIC_PASS", "APPROVED_RESEARCH"}:
-        if milestone.get("status") not in {"ENGINEERING_PASS", "SCIENTIFIC_PASS"}:
-            raise GateError(f"{milestone_id} status does not allow gate-protected work")
+    milestone_approved_gate = milestone.get("approved_gate")
+    if milestone_approved_gate not in APPROVED_GATE_VALUES[gate]:
+        raise GateError(
+            f"{milestone_id} approved_gate={milestone_approved_gate!r} does not approve "
+            f"the {gate} gate"
+        )
+    if milestone.get("status") not in GATE_STATUS_REQUIREMENTS[gate]:
+        raise GateError(
+            f"{milestone_id} status={milestone.get('status')!r} does not allow "
+            f"gate-protected work for {gate}"
+        )
 
 
 def write_status_ledger(path: str | Path, ledger: dict[str, Any]) -> str:
