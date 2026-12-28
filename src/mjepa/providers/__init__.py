@@ -40,6 +40,7 @@ from .rights import (
     plan_deletion_dry_run,
 )
 from .synthetic import SyntheticProvider
+from .theta_sdk import SdkPilotRequest, ThetaSdkPilotAdapter, plan_sdk_pilot
 from .theta_v3 import (
     DEFAULT_BASE_URL,
     ROUTE_SPECS,
@@ -114,6 +115,8 @@ __all__ = [
     "RightsManifest",
     "RightsPolicy",
     "SyntheticProvider",
+    "SdkPilotRequest",
+    "ThetaSdkPilotAdapter",
     "ThetaV3Provider",
     "Transport",
     "UnsupportedCapabilityError",
@@ -132,6 +135,7 @@ __all__ = [
     "parse_theta_v3_csv",
     "plan_deletion_dry_run",
     "plan_single_request",
+    "plan_sdk_pilot",
     "provider_limits_from_config",
     "summarize_raw_batch",
     "validate_loopback_base_url",

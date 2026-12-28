@@ -492,3 +492,20 @@ python -m mjepa.cli research propose --config configs/v1.json --hypothesis expan
 python -m mjepa.cli providers probe --config configs/v1.json --dry-run
 pytest -q
 ```
+
+## ADR-001 — direct ThetaData SDK pilot engineering
+
+`src/mjepa/providers/theta_sdk.py` provides an offline request planner and an
+injected-client adapter for the proposed SPY/QQQ/NVDA options pilot. It calls
+only the SDK quote, first-order Greek, and open-interest methods at a 5-minute
+interval where applicable. The adapter checks the configured real-data flag,
+rights scope, written terms reference, separate execution approval reference,
+request hash, and request/byte/time quotas before returning raw in-memory rows.
+Returned rows are **not canonical data** and are not written to disk. No SDK
+dependency is installed or imported by default, and no CLI path can trigger
+live calls. The 20-session, three-asset, three-capability plan would require
+180 requests, exceeding the current 100-request cap; a staged or separately
+approved cap is required. The SDK controls response completion internally, so
+this adapter cannot guarantee a hard in-flight time or memory cutoff. Real
+collection, canonical mapping, and G0 remain blocked pending the ADR rights
+evidence and a specific execution plan.
