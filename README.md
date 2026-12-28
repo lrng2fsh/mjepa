@@ -303,3 +303,47 @@ Reports/ledger are written under ignored `artifacts/research/`. Real-data
 preregistration execution, walk-forward and final/sealed report paths fail
 closed pending written rights, G0 quality evidence and explicit operator
 approval/unlock. No candidate/champion selection or F lookup occurs.
+
+## M12 — bounded local research registry
+
+M12 adds `src/mjepa/registry.py`: a local SQLite registry with versioned
+migration, hypotheses/runs/artifacts/approvals/events/champion pointer and
+history tables, strict experiment-manifest schema validation, duplicate
+detection, append-only events, no self-approval by model/agent or proposer,
+verified artifact checksums, atomic promotion/rollback, and rights-expiry
+load disabling. CLI adds `registry init`, `registry list` and plan-only
+`research queue --dry-run`.
+
+```bash
+python -m mjepa.cli registry init --config configs/v1.json
+python -m mjepa.cli registry list --config configs/v1.json
+python -m mjepa.cli research queue --config configs/v1.json --dry-run
+pytest -q tests/unit/test_registry.py tests/integration/test_promotion.py
+pytest -q
+```
+
+The SQLite database lives under ignored `artifacts/registry/`. Completed
+evidence is not edited; promotions require independent approval and valid
+artifact checksums; rights expiration disables pointer load.
+
+## M13 — read-only localhost API and offline Studio report
+
+M13 adds `src/mjepa/api.py` and `src/mjepa/studio.py`: a read-only localhost
+HTTP API with versioned health/models/forecast/forecast-batch/experiments
+routes, contract validation, request IDs, sanitized errors, rights denial
+default, batch limit 100, disabled decision endpoint, localhost-only binding
+and optional environment bearer token. Forecast artifacts are immutable JSON
+files under ignored `artifacts/forecasts/`; no future actuals or restricted
+payloads are served. `studio report` creates truthful offline Markdown/HTML
+reports from aggregate artifacts only, explicitly marking synthetic data,
+INCONCLUSIVE/BLOCKED statuses and missing artifacts, with no broker/order UI.
+
+```bash
+python -m mjepa.cli api check --config configs/v1.json --synthetic
+python -m mjepa.cli studio report --config configs/v1.json --synthetic
+pytest -q tests/integration/test_api.py tests/unit/test_forecast_contract.py
+pytest -q
+```
+
+Reports/manifests are written under ignored `artifacts/reports/`. The API and
+report never bypass rights, registry approvals, or sealed-holdout guards.

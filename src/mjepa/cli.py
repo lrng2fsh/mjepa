@@ -155,6 +155,28 @@ def build_parser() -> argparse.ArgumentParser:
     report = research_sub.add_parser("report", help="development or final report")
     report.add_argument("--config", required=True)
     report.add_argument("--stage", choices=("development", "final"), default="development")
+    rqueue = research_sub.add_parser("queue", help="plan-only research hypothesis queue")
+    rqueue.add_argument("--config", required=True)
+    rqueue.add_argument("--dry-run", action="store_true")
+
+    api_parser = subparsers.add_parser("api", help="read-only localhost API checks")
+    api_sub = api_parser.add_subparsers(dest="api_command", required=True)
+    apicheck = api_sub.add_parser("check", help="validate API routes/contracts locally")
+    apicheck.add_argument("--config", required=True)
+    apicheck.add_argument("--synthetic", action="store_true")
+
+    studio = subparsers.add_parser("studio", help="offline research report")
+    studio_sub = studio.add_subparsers(dest="studio_command", required=True)
+    sreport = studio_sub.add_parser("report", help="generate truthful offline report")
+    sreport.add_argument("--config", required=True)
+    sreport.add_argument("--synthetic", action="store_true")
+
+    registry = subparsers.add_parser("registry", help="local research registry")
+    registry_sub = registry.add_subparsers(dest="registry_command", required=True)
+    rinit = registry_sub.add_parser("init", help="initialize/migrate registry database")
+    rinit.add_argument("--config", required=True)
+    rlist = registry_sub.add_parser("list", help="list runs, hypotheses and pointers")
+    rlist.add_argument("--config", required=True)
 
     evaluate = subparsers.add_parser("evaluate", help="offline baseline evaluation")
     evaluate.add_argument("--config", required=True)
@@ -571,6 +593,49 @@ def _cmd_research_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_research_queue(args: argparse.Namespace) -> int:
+    from .registry import build_research_queue
+
+    config = load_config(Path(args.config))
+    result = build_research_queue(config, dry_run=bool(args.dry_run))
+    _emit_json(result)
+    return 0
+
+
+def _cmd_api_check(args: argparse.Namespace) -> int:
+    from .api import api_check
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(api_check(config, synthetic=synthetic))
+    return 0
+
+
+def _cmd_studio_report(args: argparse.Namespace) -> int:
+    from .studio import build_studio_report
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(build_studio_report(config, synthetic=synthetic))
+    return 0
+
+
+def _cmd_registry_init(args: argparse.Namespace) -> int:
+    from .registry import init_registry
+
+    config = load_config(Path(args.config))
+    _emit_json(init_registry(config))
+    return 0
+
+
+def _cmd_registry_list(args: argparse.Namespace) -> int:
+    from .registry import registry_list
+
+    config = load_config(Path(args.config))
+    _emit_json(registry_list(config))
+    return 0
+
+
 def _cmd_evaluate(args: argparse.Namespace) -> int:
     from .evaluation.walkforward import evaluate_baselines
 
@@ -655,6 +720,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_research_walkforward(args)
         if args.command == "research" and args.research_command == "report":
             return _cmd_research_report(args)
+        if args.command == "research" and args.research_command == "queue":
+            return _cmd_research_queue(args)
+        if args.command == "registry" and args.registry_command == "init":
+            return _cmd_registry_init(args)
+        if args.command == "registry" and args.registry_command == "list":
+            return _cmd_registry_list(args)
+        if args.command == "api" and args.api_command == "check":
+            return _cmd_api_check(args)
+        if args.command == "studio" and args.studio_command == "report":
+            return _cmd_studio_report(args)
         if args.command == "evaluate":
             return _cmd_evaluate(args)
         if args.command == "tokenize" and args.tokenize_command == "fit":

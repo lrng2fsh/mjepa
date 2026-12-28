@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m07-walkforward",
+  "branch": "feat/m12-m13-registry-studio",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -150,8 +150,31 @@
     "M09": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M10": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M11": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
-    "M12": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
-    "M13": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M12": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M12-GATE.md",
+        "src/mjepa/registry.py",
+        "tests/unit/test_registry.py",
+        "tests/integration/test_promotion.py"
+      ]
+    },
+    "M13": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M13-GATE.md",
+        "src/mjepa/api.py",
+        "src/mjepa/studio.py",
+        "tests/integration/test_api.py",
+        "tests/unit/test_forecast_contract.py"
+      ]
+    },
     "M14": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M15": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []}
   }
