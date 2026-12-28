@@ -274,3 +274,32 @@ Artifacts are ignored under `artifacts/<fold>_jepa_synthetic/` and
 audit report); no real data, cloud, GPU wheel or paid service is used
 (`torch==2.16.0` CPU wheel pinned). Real-data training/audit paths require
 written rights and fail closed.
+
+## M07 — preregistration, trial ledger and synthetic walk-forward rehearsal
+
+M07 adds `src/mjepa/research/{preregistration,trials,cohort,holdout,walkforward,report}.py`:
+dry-run only structured preregistration (H1/H3 primary sequential family,
+H2 exploratory, fold/seeds/trial/cost/gate criteria, no approval or data
+access), append-only local trial ledger with duplicate detection and trial
+cap, exact-common-day paired cohort comparison preserving losing cases,
+Holm/sequential gate helpers, sealed-holdout guards, a synthetic-only
+walk-forward rehearsal report that records missing folds explicitly, and a
+development report that refuses final/sealed scoring while F is locked.
+Because `configs/data_rights.json` is `BLOCKED_REAL_DATA` and no real G0 pilot
+exists, the development status is explicitly **BLOCKED** (`BLOCKED_G0_RIGHTS`),
+with `scientific_pass=false`; synthetic D1 evaluation is `INCONCLUSIVE` (19
+sessions < 60) and D2/D3 are `NOT_MATERIALIZED`, never invented.
+
+```bash
+python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run
+python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 160 --seed 42 --mode signal
+python -m mjepa.cli research walkforward --config configs/v1.json --folds D1,D2,D3 --synthetic
+python -m mjepa.cli research report --config configs/v1.json --stage development
+pytest -q tests/scientific/test_holdout_guard.py tests/scientific/test_paired_cohort.py
+pytest -q
+```
+
+Reports/ledger are written under ignored `artifacts/research/`. Real-data
+preregistration execution, walk-forward and final/sealed report paths fail
+closed pending written rights, G0 quality evidence and explicit operator
+approval/unlock. No candidate/champion selection or F lookup occurs.

@@ -140,6 +140,22 @@ def build_parser() -> argparse.ArgumentParser:
     maudit.add_argument("--synthetic", action="store_true")
     maudit.add_argument("--device", default="cpu")
 
+    research = subparsers.add_parser("research", help="preregistration and walk-forward reports")
+    research_sub = research.add_subparsers(dest="research_command", required=True)
+    prereg = research_sub.add_parser("preregister", help="validate preregistration draft")
+    prereg.add_argument("--config", required=True)
+    prereg.add_argument("--hypothesis", default="H1-H3")
+    prereg.add_argument("--dry-run", action="store_true")
+    wf = research_sub.add_parser(
+        "walkforward", help="synthetic rehearsal / rights-gated walk-forward"
+    )
+    wf.add_argument("--config", required=True)
+    wf.add_argument("--folds", default="D1,D2,D3")
+    wf.add_argument("--synthetic", action="store_true")
+    report = research_sub.add_parser("report", help="development or final report")
+    report.add_argument("--config", required=True)
+    report.add_argument("--stage", choices=("development", "final"), default="development")
+
     evaluate = subparsers.add_parser("evaluate", help="offline baseline evaluation")
     evaluate.add_argument("--config", required=True)
     evaluate.add_argument("--fold", default="D1")
@@ -519,6 +535,42 @@ def _cmd_model_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_research_preregister(args: argparse.Namespace) -> int:
+    from .research.preregistration import build_preregistration
+
+    config = load_config(Path(args.config))
+    result = build_preregistration(
+        config,
+        hypothesis=str(args.hypothesis),
+        dry_run=bool(args.dry_run),
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_research_walkforward(args: argparse.Namespace) -> int:
+    from .research.walkforward import run_synthetic_walkforward
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = run_synthetic_walkforward(
+        config,
+        folds=str(args.folds),
+        synthetic=synthetic,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_research_report(args: argparse.Namespace) -> int:
+    from .research.report import build_development_report
+
+    config = load_config(Path(args.config))
+    result = build_development_report(config, stage=str(args.stage))
+    _emit_json(result)
+    return 0
+
+
 def _cmd_evaluate(args: argparse.Namespace) -> int:
     from .evaluation.walkforward import evaluate_baselines
 
@@ -597,6 +649,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_train_supervised(args)
         if args.command == "model" and args.model_command == "audit":
             return _cmd_model_audit(args)
+        if args.command == "research" and args.research_command == "preregister":
+            return _cmd_research_preregister(args)
+        if args.command == "research" and args.research_command == "walkforward":
+            return _cmd_research_walkforward(args)
+        if args.command == "research" and args.research_command == "report":
+            return _cmd_research_report(args)
         if args.command == "evaluate":
             return _cmd_evaluate(args)
         if args.command == "tokenize" and args.tokenize_command == "fit":

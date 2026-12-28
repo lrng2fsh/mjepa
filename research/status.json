@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m06-jepa",
+  "branch": "feat/m07-walkforward",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -134,7 +134,18 @@
         "tests/scientific/test_synthetic_controls.py"
       ]
     },
-    "M07": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M07": {
+      "status": "BLOCKED",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "BLOCKED_G0_RIGHTS_PENDING_REVIEW",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M07-GATE.md",
+        "src/mjepa/research",
+        "tests/scientific/test_holdout_guard.py",
+        "tests/scientific/test_paired_cohort.py"
+      ]
+    },
     "M08": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M09": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M10": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
