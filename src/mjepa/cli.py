@@ -92,6 +92,17 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--config", required=True)
     build.add_argument("--fold", default="D1")
     build.add_argument("--synthetic", action="store_true")
+
+    features = subparsers.add_parser("features", help="surface/context feature commands")
+    features_sub = features.add_subparsers(dest="features_command", required=True)
+    fbuild = features_sub.add_parser("build", help="build masked surface/context tensors")
+    fbuild.add_argument("--config", required=True)
+    fbuild.add_argument("--fold", default="D1")
+    fbuild.add_argument("--synthetic", action="store_true")
+    faudit = features_sub.add_parser("audit", help="audit feature manifest and quality")
+    faudit.add_argument("--config", required=True)
+    faudit.add_argument("--fold", default="D1")
+    faudit.add_argument("--synthetic", action="store_true")
     return parser
 
 
@@ -347,6 +358,34 @@ def _cmd_splits_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_features_build(args: argparse.Namespace) -> int:
+    from .features.dataset import build_features
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = build_features(
+        config,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_features_audit(args: argparse.Namespace) -> int:
+    from .features.dataset import audit_features
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    report = audit_features(
+        config,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+    )
+    _emit_json(report)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning documented process exit codes."""
 
@@ -369,6 +408,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_data_audit(args)
         if args.command == "splits" and args.splits_command == "build":
             return _cmd_splits_build(args)
+        if args.command == "features" and args.features_command == "build":
+            return _cmd_features_build(args)
+        if args.command == "features" and args.features_command == "audit":
+            return _cmd_features_audit(args)
         raise ConfigError(f"unsupported command: {args.command}")
     except MjepaError as exc:
         print(f"error [{exc.error_name}]: {exc}", file=sys.stderr)

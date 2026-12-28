@@ -460,6 +460,9 @@ def _option_quote_row(
         bid_size = _parse_nonneg_int(bid_size, "bid_size")
     if ask_size is not None:
         ask_size = _parse_nonneg_int(ask_size, "ask_size")
+    option_volume = raw.get("option_volume")
+    if option_volume is not None:
+        option_volume = _parse_nonneg_int(option_volume, "option_volume")
     if (
         raw.get("valid_quote") is False
         and "stale_quote" not in flags_list
@@ -479,6 +482,7 @@ def _option_quote_row(
         "quote_event_ts": quote_event_ts,
         "quote_condition": 0,
         "sampling_interval": int(_data_section(config)["interval_minutes"]) * 60,
+        "option_volume": option_volume,
     }
     return with_record_hash(row, forced_hash=record_hash)
 

@@ -191,6 +191,7 @@ OPTION_QUOTES_SCHEMA = _schema(
         pa.field("quote_event_ts", TS_TYPE, nullable=True),
         pa.field("quote_condition", pa.int32(), nullable=False),
         pa.field("sampling_interval", pa.int32(), nullable=False),
+        pa.field("option_volume", pa.int64(), nullable=True),
     ],
 )
 

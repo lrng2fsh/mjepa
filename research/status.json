@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m02-canonical-data",
+  "branch": "feat/m03-greeks-surface",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -10,9 +10,11 @@
       "evidence": [
         "operator chat: Looks good continue",
         "operator chat: Continue (M01 approved)",
+        "operator chat: continue until done with everything (M02 approved)",
         "templates/HANDOFF.md",
         "research/M00-GATE.md",
-        "research/M01-GATE.md"
+        "research/M01-GATE.md",
+        "research/M02-GATE.md"
       ]
     },
     "scientific": {
@@ -57,9 +59,10 @@
     },
     "M02": {
       "status": "ENGINEERING_PASS",
-      "approved_gate": "PENDING",
-      "reviewer_decision": "PENDING",
+      "approved_gate": "ENGINEERING_PASS",
+      "reviewer_decision": "APPROVED_BY_OPERATOR_2026-12-28",
       "evidence": [
+        "operator chat: continue until done with everything",
         "templates/HANDOFF.md",
         "research/M02-GATE.md",
         "src/mjepa/data",
@@ -68,7 +71,19 @@
         "tests/integration/test_data_pipeline.py"
       ]
     },
-    "M03": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M03": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "PENDING",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M03-GATE.md",
+        "src/mjepa/features",
+        "tests/unit/test_greeks.py",
+        "tests/unit/test_surface.py",
+        "tests/unit/test_normalization.py"
+      ]
+    },
     "M04": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M05": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M06": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},

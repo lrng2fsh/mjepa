@@ -158,3 +158,31 @@ Synthetic fixture generation supports up to 160 sessions for rehearsal; the
 80-session D1 mapping uses chronological indices with one leading embargo
 session for validation/calibration/evaluation. Real-data G0 still requires
 written rights and an independent review.
+
+## M03 — numerical Greeks, masked surfaces and fold-only normalization
+
+M03 adds `src/mjepa/features/{greeks,surface,context,normalization,dataset}.py`:
+analytic European reference and first-order Greeks with invalid-T boundary
+masks, bracketed IV solver, known-model/units adapter (unknown conventions
+masked), fixed right/moneyness/TTE surface grid with 16 ordered channels,
+median cell aggregation, exact masks, prior-grid same-contract IV/mid changes,
+12-channel causal context vectors, deterministic train-only robust median/IQR
+scalers with clipping/masks, and per-day unnormalized/normalized tensor files
+with feature manifests. No missing/unknown values are fabricated; unknown
+vendor conventions and unavailable quotes/Greeks/OI stay masked.
+
+```bash
+python -m mjepa.cli features build --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli features audit --config configs/v1.json --fold D1
+pytest -q tests/unit/test_greeks.py tests/unit/test_surface.py tests/unit/test_normalization.py
+pytest -q
+```
+
+Per-day tensors are stored under ignored `data/features/raw/surface-v1/` and
+`data/features/<fold>_synthetic/`; the scaler is fit only on training sessions
+and the manifest records split/scaler/feature hashes, channel coverage,
+price-only denominator and invalid-reason counts. Sealed holdout fold `F` is
+never used for fitting; real-data features/audit are blocked without written
+rights. Synthetic surfaces may be sparse relative to the 25% primary coverage
+threshold; the report explicitly records zero/low primary coverage rather than
+fabricating populated cells.

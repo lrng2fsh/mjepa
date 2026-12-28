@@ -108,6 +108,7 @@ def _quote(
         "quote_event_ts": quote_event_ts,
         "quote_condition": 0,
         "sampling_interval": 300,
+        "option_volume": 10,
     }
     return with_record_hash(row)
 

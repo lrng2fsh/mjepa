@@ -10,5 +10,5 @@ Comparator, seeds, sample counts, trial count, costs: Synthetic seed 42 signal m
 Causality, embargo, train-only fit checks: Strict `event_ts <= decision_ts` and `available_ts <= decision_ts` joins; no cross-session backfill; revision selected by availability at cutoff; OI excluded when unavailable/late; sample windows purged to fit within role/session; one-session embargo at validation/calibration/evaluation start; all assets share split; sealed `F` fold rejects build/load while `holdout_unlocked=false`.
 Calibrated? Economic sensitivity? (if applicable): Not applicable; no forecasts/calibration/economic test in M02.
 Unresolved limitations: Independent reviewer approval pending; real-data rights/coverage G0 blocked; `synthetic` provider only in CLI (other providers fail closed); Python 3.12 pin; no Arrow streaming duckdb file DB needed beyond in-memory audit. M03+ not authorized.
-Reviewer's disposition: PENDING / APPROVE / REJECT / BLOCK / DEFER (reviewer to complete)
-Approved next scope: None until explicit M02 engineering/rights gate approval; M03 not authorized; real data only after written rights approval.
+Reviewer's disposition: APPROVED by operator on 2026-12-28 ("continue until done with everything") for M02 engineering scope only; real-data rights/G0 remain BLOCKED_REAL_DATA and independent rights/scientific review is still required before any real-data research.
+Approved next scope: M03 features/Greeks engineering scope on synthetic path only; real data still blocked until written rights confirmation.

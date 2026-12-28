@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pytest
 
@@ -146,6 +147,31 @@ def test_cli_data_and_splits_commands(tmp_config: Path, capsys) -> None:
         ["splits", "build", "--config", str(tmp_config), "--fold", "F", "--synthetic"]
     ) == 3
     assert "error" in capsys.readouterr().err
+
+    assert cli.main(
+        ["features", "build", "--config", str(tmp_config), "--fold", "D1", "--synthetic"]
+    ) == 0
+    features = json.loads(capsys.readouterr().out)
+    assert features["status"] == "built"
+    assert features["feature_version"] == "surface-v1"
+    assert features["counts"]["snapshots"] == 3 * 78
+    assert features["counts"]["fold_asset_sessions"] == 3
+    assert features["scaler_hash"]
+    assert features["feature_sha256"]
+    assert cli.main(["features", "audit", "--config", str(tmp_config), "--fold", "D1"]) == 0
+    feature_audit = json.loads(capsys.readouterr().out)
+    assert feature_audit["status"] == "ok"
+    assert feature_audit["all_hashes_ok"] is True
+    assert feature_audit["files_checked"] == 3
+    assert feature_audit["scaler_verified"] is True
+    assert feature_audit["no_future_in_scaler_fit"] is True
+    feature_dir = config.data_dir / "features" / "D1_synthetic" / "data" / "SYN_A"
+    with np.load(feature_dir / "2024-01-02.npz", allow_pickle=False) as archive:
+        assert archive["surface"].shape == (78, 2, 16, 8, 16)
+        assert archive["surface_mask"].shape == (78, 2, 16, 8, 16)
+        assert archive["context"].shape == (78, 12)
+        assert archive["context_mask"].shape == (78, 12)
+        assert np.all(archive["surface"][~archive["surface_mask"]] == 0.0)
 
 
 def test_corrupt_raw_rows_are_quarantined_and_manifest_mismatch_recorded(
