@@ -423,3 +423,29 @@ State is under ignored `artifacts/shadow/state.json`. Real-data shadow
 operations and process start remain blocked pending rights/G0, M10/G4
 evidence and explicit operator authorization; mock replay reports 19 synthetic
 sessions (<30) as insufficient for any paper-shadow claim.
+
+## M08 — asset profiles, state transitions and historical memory
+
+M08 adds `src/mjepa/profiles.py` and `src/mjepa/memory.py`: frozen train-only
+asset vocabulary with reserved UNKNOWN=0 and 10% identity dropout; deterministic
+128-d frozen context embedding adapter; leave-one-asset-out diagnostic helper;
+train-only KMeans k=8 state profiles with versioned fit hash and observational
+conditional statistics (no invented personality labels); Laplace-smoothed
+state transition matrix on adjacent same-session training contexts; and an
+exact NumPy cosine historical memory index over matured training outcomes.
+Queries enforce as-of availability, exclude future/unavailable/matured-later,
+self/overlap records and unknown assets, and report explicit `unavailable`;
+OOD distance uses the train 99th-percentile threshold and surprise is computed
+only after actual maturity. No raw/licensed records are uploaded or exported.
+
+```bash
+python -m mjepa.cli profiles fit --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli memory build --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli memory query --config configs/v1.json --asset SYN_A --as-of 2025-01-06T16:00:00Z --synthetic
+pytest -q tests/unit/test_memory.py tests/unit/test_profiles.py
+pytest -q
+```
+
+Artifacts are under ignored `artifacts/D1_synthetic_profiles/` and
+`artifacts/D1_synthetic_memory/`. Real-data profiles/memory remain blocked;
+G3 predictive/retrieval utility on an authorized new holdout is not claimed.

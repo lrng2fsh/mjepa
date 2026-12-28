@@ -159,6 +159,27 @@ def build_parser() -> argparse.ArgumentParser:
     rqueue.add_argument("--config", required=True)
     rqueue.add_argument("--dry-run", action="store_true")
 
+    profiles = subparsers.add_parser("profiles", help="asset profiles and train-only states")
+    profiles_sub = profiles.add_subparsers(dest="profiles_command", required=True)
+    pfit = profiles_sub.add_parser("fit", help="fit asset vocabulary and state profiles")
+    pfit.add_argument("--config", required=True)
+    pfit.add_argument("--fold", default="D1")
+    pfit.add_argument("--synthetic", action="store_true")
+
+    memory = subparsers.add_parser("memory", help="historical neighbor memory")
+    memory_sub = memory.add_subparsers(dest="memory_command", required=True)
+    mbuild = memory_sub.add_parser("build", help="build train-only memory index")
+    mbuild.add_argument("--config", required=True)
+    mbuild.add_argument("--fold", default="D1")
+    mbuild.add_argument("--synthetic", action="store_true")
+    mquery = memory_sub.add_parser("query", help="as-of historical neighbor query")
+    mquery.add_argument("--config", required=True)
+    mquery.add_argument("--asset", required=True)
+    mquery.add_argument("--as-of", required=True)
+    mquery.add_argument("--fold", default="D1")
+    mquery.add_argument("--k", type=int, default=20)
+    mquery.add_argument("--synthetic", action="store_true")
+
     shadow = subparsers.add_parser("shadow", help="mock/paper shadow replay and status")
     shadow_sub = shadow.add_subparsers(dest="shadow_command", required=True)
     sreplay = shadow_sub.add_parser("replay", help="idempotent synthetic mock replay")
@@ -629,6 +650,42 @@ def _cmd_research_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_profiles_fit(args: argparse.Namespace) -> int:
+    from .profiles import fit_profiles
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(fit_profiles(config, fold_id=str(args.fold), synthetic=synthetic))
+    return 0
+
+
+def _cmd_memory_build(args: argparse.Namespace) -> int:
+    from .memory import build_memory_index
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(build_memory_index(config, fold_id=str(args.fold), synthetic=synthetic))
+    return 0
+
+
+def _cmd_memory_query(args: argparse.Namespace) -> int:
+    from .memory import query_memory
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        query_memory(
+            config,
+            asset_id=str(args.asset),
+            as_of=str(args.as_of),
+            fold_id=str(args.fold),
+            synthetic=synthetic,
+            k=int(args.k),
+        )
+    )
+    return 0
+
+
 def _cmd_shadow_replay(args: argparse.Namespace) -> int:
     from .shadow import run_shadow_replay
 
@@ -810,6 +867,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
             return _cmd_registry_list(args)
+        if args.command == "profiles" and args.profiles_command == "fit":
+            return _cmd_profiles_fit(args)
+        if args.command == "memory" and args.memory_command == "build":
+            return _cmd_memory_build(args)
+        if args.command == "memory" and args.memory_command == "query":
+            return _cmd_memory_query(args)
         if args.command == "shadow" and args.shadow_command == "replay":
             return _cmd_shadow_replay(args)
         if args.command == "shadow" and args.shadow_command == "status":

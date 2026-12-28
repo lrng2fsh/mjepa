@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m14-shadow",
+  "branch": "feat/m08-profiles-memory",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -146,7 +146,19 @@
         "tests/scientific/test_paired_cohort.py"
       ]
     },
-    "M08": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M08": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "SYNTHETIC_ENGINEERING_PENDING_G3_REVIEW",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M08-GATE.md",
+        "src/mjepa/profiles.py",
+        "src/mjepa/memory.py",
+        "tests/unit/test_profiles.py",
+        "tests/unit/test_memory.py"
+      ]
+    },
     "M09": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M10": {
       "status": "ENGINEERING_PASS",
