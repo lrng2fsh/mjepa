@@ -241,3 +241,36 @@ pytest -q
 ```
 
 Real-data tokenizer fit/audit paths require written rights and fail closed.
+
+## M06 — JEPA core, same-capacity B3 and audit controls
+
+M06 adds `src/mjepa/models/{batch,encoder,ema,collapse,heads,jepa,controls,trainer}.py`
+and CLI commands `train jepa`, `train supervised`, `model audit`. The V1 model
+keeps the exact fixed geometry: snapshot patch encoder 256→128→128 with
+right/moneyness/expiry embeddings and masked mean pooling (missing-surface
+embedding + availability flag), context projection 24→128, 273→128 fusion +
+LayerNorm, past-only 2-layer temporal transformer with 4 heads/FFN 256 and lag
+embeddings, horizon predictor, and a frozen EMA target snapshot encoder.
+Training uses AdamW, 5% warmup/cosine schedule, gradient clipping, deterministic
+resumable sampling/checkpoints, EMA after successful optimizer steps only, and
+CPU-only smoke budgets. Typed `ContextBatch` and `FutureBatch` keep future
+snapshots/targets separate from context forward; synthetic-only batches use
+train-role fitting, no overnight targets and the sealed holdout F is never
+loaded. `model audit` reports parameter counts, target freeze/EMA checks,
+embedding collapse diagnostics (median std, effective rank, pairwise cosine),
+and deterministic synthetic positive/null control outcomes. Synthetic smoke
+results are mechanics checks only and do not qualify G2 or any real-data claim.
+
+```bash
+python -m mjepa.cli train jepa --config configs/v1.json --fold D1 --synthetic --steps 200 --device cpu
+python -m mjepa.cli train supervised --config configs/v1.json --fold D1 --synthetic --steps 200 --device cpu
+python -m mjepa.cli model audit --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_jepa.py tests/unit/test_ema.py tests/unit/test_collapse.py tests/scientific/test_synthetic_controls.py
+pytest -q
+```
+
+Artifacts are ignored under `artifacts/<fold>_jepa_synthetic/` and
+`artifacts/<fold>_supervised_synthetic/` (checkpoints, head, train manifest,
+audit report); no real data, cloud, GPU wheel or paid service is used
+(`torch==2.16.0` CPU wheel pinned). Real-data training/audit paths require
+written rights and fail closed.

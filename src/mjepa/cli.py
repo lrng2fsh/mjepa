@@ -118,6 +118,27 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument("--fold", default="D1")
     baseline.add_argument("--synthetic", action="store_true")
     baseline.add_argument("--model", default="all")
+    for name, help_text in (
+        ("jepa", "train MJEPA V1 online/target model"),
+        ("supervised", "train same-capacity supervised B3 baseline"),
+    ):
+        sub = train_sub.add_parser(name, help=help_text)
+        sub.add_argument("--config", required=True)
+        sub.add_argument("--fold", default="D1")
+        sub.add_argument("--synthetic", action="store_true")
+        sub.add_argument("--steps", type=int, default=200)
+        sub.add_argument("--device", default="cpu")
+        sub.add_argument("--seed", type=int, default=None)
+        sub.add_argument("--resume", action="store_true")
+        sub.add_argument("--stop-after", type=int, default=None)
+
+    model = subparsers.add_parser("model", help="model collapse and control audit")
+    model_sub = model.add_subparsers(dest="model_command", required=True)
+    maudit = model_sub.add_parser("audit", help="audit trained JEPA checkpoint")
+    maudit.add_argument("--config", required=True)
+    maudit.add_argument("--fold", default="D1")
+    maudit.add_argument("--synthetic", action="store_true")
+    maudit.add_argument("--device", default="cpu")
 
     evaluate = subparsers.add_parser("evaluate", help="offline baseline evaluation")
     evaluate.add_argument("--config", required=True)
@@ -445,6 +466,59 @@ def _cmd_train_baseline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_train_jepa(args: argparse.Namespace) -> int:
+    from .models.trainer import train_jepa
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = train_jepa(
+        config,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+        steps=int(args.steps),
+        device=str(args.device),
+        seed=args.seed,
+        resume=bool(args.resume),
+        stop_after=args.stop_after,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_train_supervised(args: argparse.Namespace) -> int:
+    from .models.trainer import train_supervised
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = train_supervised(
+        config,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+        steps=int(args.steps),
+        device=str(args.device),
+        seed=args.seed,
+        resume=bool(args.resume),
+        stop_after=args.stop_after,
+    )
+    _emit_json(result)
+    return 0
+
+
+def _cmd_model_audit(args: argparse.Namespace) -> int:
+    from .models.trainer import audit_jepa
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    result = audit_jepa(
+        config,
+        fold_id=str(args.fold),
+        synthetic=synthetic,
+        device=str(args.device),
+    )
+    _emit_json(result)
+    return 0
+
+
 def _cmd_evaluate(args: argparse.Namespace) -> int:
     from .evaluation.walkforward import evaluate_baselines
 
@@ -517,6 +591,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_labels_build(args)
         if args.command == "train" and args.train_command == "baseline":
             return _cmd_train_baseline(args)
+        if args.command == "train" and args.train_command == "jepa":
+            return _cmd_train_jepa(args)
+        if args.command == "train" and args.train_command == "supervised":
+            return _cmd_train_supervised(args)
+        if args.command == "model" and args.model_command == "audit":
+            return _cmd_model_audit(args)
         if args.command == "evaluate":
             return _cmd_evaluate(args)
         if args.command == "tokenize" and args.tokenize_command == "fit":

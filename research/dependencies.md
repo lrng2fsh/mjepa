@@ -22,6 +22,14 @@ is required by the package or test suite.
 | threadpoolctl | 3.8.0 | BSD-3-Clause | https://github.com/joblib/threadpoolctl | Transitive dependency of scikit-learn |
 | cloudpickle | 3.1.3 | BSD-3-Clause | https://github.com/cloudpipe/cloudpickle | Transitive dependency of joblib |
 | narwhals | 2.31.0 | MIT | https://narwhals-dev.github.io/narwhals/ | Transitive dependency of scikit-learn |
+| torch | 2.16.0 (2.16.0+cpu wheel) | BSD-3-Clause plus bundled third-party notices | https://pytorch.org | CPU PyTorch for MJEPA/B3 encoders and training (M06) |
+| filelock | 4.7.0 | MIT | https://github.com/tox-dev/filelock | Transitive dependency of torch |
+| fsspec | 2026.9.0 | BSD-3-Clause | https://github.com/fsspec/filesystem_spec | Transitive dependency of torch |
+| Jinja2 | 3.1.6 | BSD-3-Clause | https://jinja.palletsprojects.com | Transitive dependency of torch |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | https://github.com/pallets/markupsafe | Transitive dependency of Jinja2 |
+| mpmath | 1.3.0 | BSD-3-Clause | https://mpmath.org | Transitive dependency of sympy/torch |
+| networkx | 3.7 | BSD-3-Clause | https://networkx.org | Transitive dependency of torch |
+| sympy | 1.14.0 | BSD-3-Clause | https://sympy.org | Transitive dependency of torch |
 | pyluach | 2.3.0 | MIT | https://github.com/simlist/pyluach | Transitive dependency of exchange_calendars |
 | korean_lunar_calendar | 0.4.0 | MIT (license file) | https://github.com/usingsky/korean_lunar_calendar_py | Transitive dependency of exchange_calendars |
 | toolz | 1.2.0 | BSD-3-Clause (license file) | https://github.com/pytoolz/toolz | Transitive dependency of exchange_calendars |
@@ -68,7 +76,12 @@ Exact tested pins are in `pyproject.toml` and `requirements.lock`.
   Polars/scikit-learn/cloud/provider dependency was added.
 - M04 added `scikit-learn==1.10.0` (BSD-3-Clause; baselines) with its pinned
   CPU closure (`scipy==1.18.1`, `joblib==1.6.0`, `threadpoolctl==3.8.0`,
-  `cloudpickle==3.1.3`, `narwhals==2.31.0`); no torch/GPU/cloud dependency.
+  `cloudpickle==3.1.3`, `narwhals==2.31.0`).
+- M06 added the CPU-only `torch==2.16.0` (`2.16.0+cpu` wheel, BSD-3-Clause
+  with bundled third-party notices) and its pinned closure (`filelock==4.7.0`,
+  `fsspec==2026.9.0`, `Jinja2==3.1.6`, `MarkupSafe==3.0.4`, `mpmath==1.3.0`,
+  `networkx==3.7`, `sympy==1.14.0`). `torch.cuda.is_available()` is false on
+  this host; no GPU wheel, CUDA driver change, cloud or paid service was used.
 
 ## Reproducibility and rights notes
 

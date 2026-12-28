@@ -9,6 +9,7 @@ from .baselines import (
     train_baselines,
     variant_feature_matrix,
 )
+from .batch import ContextBatch, FutureBatch, JEPADataset, load_jepa_dataset
 from .calibrate import (
     DEFAULT_QUANTILES,
     apply_quantile_corrections,
@@ -18,20 +19,100 @@ from .calibrate import (
     softmax,
     temperature_scale,
 )
+from .collapse import collapse_detector, embedding_diagnostics
+from .controls import run_synthetic_probe_control, synthetic_probability_control
+from .ema import (
+    copy_parameters_exact,
+    ema_after_step,
+    ema_schedule,
+    ema_update,
+    ema_update_on_success,
+    freeze_module,
+)
+from .encoder import (
+    EncoderConfig,
+    SnapshotEncoder,
+    TargetSnapshotEncoder,
+    TemporalEncoder,
+    extract_patches_torch,
+    patch_valid_torch,
+)
+from .heads import (
+    QuantileHead,
+    monotone_quantile_triplet,
+    pinball_elementwise,
+    pinball_loss_from_dict,
+    quantile_head_loss,
+)
+from .jepa import (
+    JEPA,
+    JEPAConfig,
+    SupervisedB3,
+    jepa_config_from_loaded,
+    masked_smooth_l1,
+    variance_covariance_regularizers,
+)
+from .trainer import (
+    DeterministicBatchSampler,
+    audit_jepa,
+    fit_primary_head,
+    learning_rate_at,
+    resolve_device,
+    train_jepa,
+    train_supervised,
+)
 
 __all__ = [
     "BASELINE_FEATURE_DIM",
     "DEFAULT_MODEL_NAMES",
     "DEFAULT_QUANTILES",
+    "DeterministicBatchSampler",
+    "EncoderConfig",
     "FEATURE_VARIANTS",
+    "JEPA",
+    "JEPAConfig",
+    "JEPADataset",
     "PREDICTION_SCHEMA",
+    "ContextBatch",
+    "FutureBatch",
+    "QuantileHead",
+    "SnapshotEncoder",
+    "SupervisedB3",
+    "TargetSnapshotEncoder",
+    "TemporalEncoder",
     "apply_quantile_corrections",
+    "audit_jepa",
+    "collapse_detector",
+    "copy_parameters_exact",
+    "ema_after_step",
+    "ema_schedule",
+    "ema_update",
+    "ema_update_on_success",
+    "embedding_diagnostics",
+    "extract_patches_torch",
+    "fit_primary_head",
     "fit_quantile_corrections",
     "fit_temperature_scaling",
+    "freeze_module",
+    "jepa_config_from_loaded",
+    "learning_rate_at",
     "load_baseline_samples",
+    "load_jepa_dataset",
+    "masked_smooth_l1",
+    "monotone_quantile_triplet",
     "negative_log_likelihood",
+    "patch_valid_torch",
+    "pinball_elementwise",
+    "pinball_loss_from_dict",
+    "quantile_head_loss",
+    "resolve_device",
+    "run_synthetic_probe_control",
     "softmax",
+    "synthetic_probability_control",
     "temperature_scale",
     "train_baselines",
+    "train_jepa",
+    "train_supervised",
+    "variance_covariance_regularizers",
     "variant_feature_matrix",
 ]
