@@ -17,15 +17,17 @@ stock intraday OHLC and second-order Greeks remain unavailable under the current
 subscriptions. After independent review corrections (XNYS open/close filtering
 of early-close rows, configured one-session embargo, same-session expiry
 exclusion, pre-open OI filtering, per-asset B0/B1, B1 EWMA, calibration and
-primary-H1 significance gates, provenance-hash verification), restricted
-D1/D2/D3/E4 evaluations have 63/59/61/122 evaluation days and report
-**INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS** (`dev_gate_met=false`,
-`scientific_pass=false`): D2 falls to 59 days after embargo (<60); D3 and E4
-primary ridge intervals are uncalibrated; H1 quotes/IV increment is +17% to
-+23% but only D1 passes the calibrated/sufficient gate (1 of 4); H2 Greek
-increment is unsupported; B1 EWMA beats B2 full in all folds. Canonical G0 gaps
-in ADR-002 remain open; sealed holdout F was not accessed and
-cloud/external/export/orders remain prohibited.
+primary-H1 significance gates, provenance-hash verification) and a v2
+feature/model iteration (log-vol persistence, IV term/skew/IQR, per-asset ridge
+and HistGB GBR), restricted D1/D2/D3/E4 evaluations have 63/59/61/122
+evaluation days and report **INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS**
+(`dev_gate_met=false`, `scientific_pass=false`): D2 falls to 59 days after
+embargo (<60); B2 ridge/GBR now beat B1 baselines in all folds and GBR is
+calibrated, but option increments shrink with the stronger price-only baseline
+(ridge H1 +2.25%/+8.12%/+14.71%/+9.09%, GBR H1 +0.21%/+3.12%/-1.02%/-0.89%),
+H2 Greeks are unsupported, and D3/E4 ridge intervals remain uncalibrated.
+Primary gate passes 0/4. Canonical G0 gaps in ADR-002 remain open; sealed
+holdout F was not accessed and cloud/external/export/orders remain prohibited.
 
 ## Decision recorded 2026-12-28
 

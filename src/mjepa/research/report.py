@@ -72,11 +72,15 @@ def build_development_report(
         uncalibrated_by_fold: dict[str, list[str]] = {}
         b1_dominance_folds = 0
         b1_ewma_dominance_folds = 0
+        b1_gbr_dominance_folds = 0
+        b1_ewma_gbr_dominance_folds = 0
         for item in walkforward.get("fold_reports", []):
             if not isinstance(item, dict):
                 continue
             h1 = item.get("h1_quotes_iv_increment") or {}
             h2 = item.get("h2_greek_increment") or {}
+            gbr_h1 = item.get("gbr_h1_quotes_iv_increment") or {}
+            gbr_h2 = item.get("gbr_h2_greek_increment") or {}
             uncalibrated = item.get("uncalibrated_models") or []
             if uncalibrated:
                 uncalibrated_by_fold[str(item.get("fold"))] = list(uncalibrated)
@@ -84,6 +88,10 @@ def build_development_report(
                 b1_dominance_folds += 1
             if bool(item.get("b1_ewma_beats_b2_full")):
                 b1_ewma_dominance_folds += 1
+            if bool(item.get("b1_persistence_beats_b2_gbr_full")):
+                b1_gbr_dominance_folds += 1
+            if bool(item.get("b1_ewma_beats_b2_gbr_full")):
+                b1_ewma_gbr_dominance_folds += 1
             fold_summaries.append(
                 f"{item.get('fold')}: status={item.get('status')}, "
                 f"eval_days={item.get('evaluation_day_count')}, "
@@ -91,8 +99,12 @@ def build_development_report(
                 f"H1_p={h1.get('p_value_one_sided')}, "
                 f"H1_gate={h1.get('passes_primary_gate')}, "
                 f"H2_rel={h2.get('relative_improvement')}, "
+                f"GBR_H1_rel={gbr_h1.get('relative_improvement')}, "
+                f"GBR_H1_gate={gbr_h1.get('passes_primary_gate')}, "
+                f"GBR_H2_rel={gbr_h2.get('relative_improvement')}, "
                 f"uncalibrated={uncalibrated}, "
-                f"B1_beats_B2_full={item.get('b1_persistence_beats_b2_full')}"
+                f"B1_beats_B2_full={item.get('b1_persistence_beats_b2_full')}, "
+                f"B1_beats_B2_gbr_full={item.get('b1_persistence_beats_b2_gbr_full')}"
             )
         findings = [
             *fold_summaries,
@@ -100,9 +112,13 @@ def build_development_report(
             f"sufficient sample): {walkforward.get('positive_dev_folds')} of "
             f"{len(walkforward.get('fold_reports', []))} "
             f"(required {walkforward.get('min_positive_dev_folds')})",
-            f"B1 persistence beats B2 full in {b1_dominance_folds} of "
+            f"B1 persistence beats B2 ridge full in {b1_dominance_folds} of "
             f"{len(walkforward.get('fold_reports', []))} folds; "
-            f"B1 EWMA beats B2 full in {b1_ewma_dominance_folds} of "
+            f"B1 EWMA beats B2 ridge full in {b1_ewma_dominance_folds} of "
+            f"{len(walkforward.get('fold_reports', []))} folds; "
+            f"B1 persistence beats B2 GBR full in {b1_gbr_dominance_folds} of "
+            f"{len(walkforward.get('fold_reports', []))} folds; "
+            f"B1 EWMA beats B2 GBR full in {b1_ewma_gbr_dominance_folds} of "
             f"{len(walkforward.get('fold_reports', []))} folds",
             f"uncalibrated models by fold: {uncalibrated_by_fold}",
             "restricted option-derived study; canonical OHLCV/availability and "

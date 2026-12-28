@@ -31,6 +31,20 @@ uncalibrated, so E4 gate is false; B1 persistence/EWMA beat B2 full. Overall
 remains INCONCLUSIVE (D2 59 days; primary gate pass count 1 of 4 required 2).
 F was not accessed.
 
+## v2 feature/model iteration (2026-12-28)
+
+Added log-volatility persistence features, IV term-structure slope/skew/IQR,
+per-asset ridge with per-asset calibration residual quantiles, and per-asset
+HistGB quantile GBR with calibration-split conformal adjustment. Results:
+B2 ridge/GBR beat B1 persistence/EWMA in all folds; GBR coverage 0.761–0.815
+(calibrated all folds); ridge H1 increments +2.25%/+8.12%/+14.71%/+9.09%
+(only D2/D3/E4 p<0.05, D3/E4 uncalibrated, D2 59 days); GBR H1 increments
++0.21%/+3.12%/-1.02%/-0.89%; H2 unsupported. Primary H1 gate passes 0/4;
+overall remains INCONCLUSIVE. The earlier ~20% H1 signal was largely due to a
+weaker price-only linear baseline; with log-vol features and nonlinear GBR it
+mostly disappears. Previous reports remain archived under ignored
+`artifacts/_archive_20261228_pre_2026_extension_*` for the pre-2026 extension.
+
 ## Corrected outcome (rerun on local raw data)
 
 - Status: `INCONCLUSIVE` / `INCONCLUSIVE_INSUFFICIENT_DAYS`; `dev_gate_met=false`;

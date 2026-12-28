@@ -117,6 +117,9 @@ def _load_real_fold_report(
         "h1_quotes_iv_increment": payload.get("h1_quotes_iv_increment"),
         "h2_greek_increment": payload.get("h2_greek_increment"),
         "full_vs_price_only": payload.get("full_vs_price_only"),
+        "gbr_h1_quotes_iv_increment": payload.get("gbr_h1_quotes_iv_increment"),
+        "gbr_h2_greek_increment": payload.get("gbr_h2_greek_increment"),
+        "gbr_full_vs_price_only": payload.get("gbr_full_vs_price_only"),
         "multiple_comparisons": payload.get("multiple_comparisons"),
         "calibration_primary": payload.get("calibration_primary"),
         "uncalibrated_models": payload.get("uncalibrated_models"),
@@ -124,6 +127,12 @@ def _load_real_fold_report(
             "b1_persistence_beats_b2_full"
         ),
         "b1_ewma_beats_b2_full": payload.get("b1_ewma_beats_b2_full"),
+        "b1_persistence_beats_b2_gbr_full": payload.get(
+            "b1_persistence_beats_b2_gbr_full"
+        ),
+        "b1_ewma_beats_b2_gbr_full": payload.get(
+            "b1_ewma_beats_b2_gbr_full"
+        ),
         "restricted_data_study": bool(payload.get("restricted_data_study", False)),
         "code_revision": payload.get("code_revision"),
         "generated_at_utc": payload.get("generated_at_utc"),

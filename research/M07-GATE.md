@@ -30,3 +30,11 @@ Approved next scope: None; do not start M08+ or unlock F. Provide written data r
 - Exploratory config fold E4 (train/val/cal same as D3; eval 2026 H1; 122 days after embargo, 22,326 eval rows).
 - E4: EVALUATED; H1 +17.32% (p=0.0001), H2 +3.36%, but B2 ridge models uncalibrated (coverage 0.640?0.710) so gate false; B1 persistence/EWMA beat B2 full.
 - Overall remains INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS; positive dev folds 1 of 4 (required 2); scientific_pass=false; F not accessed; no approval.
+
+## Update 2026-12-28 ? v2 feature/model iteration
+
+- Added log volatility persistence, IV term slope/skew/IQR, per-asset ridge calibration and per-asset HistGB quantile GBR with conformal calibration.
+- B2 ridge/GBR now beat B1 persistence/EWMA in all 4 folds; GBR coverage 0.761?0.815 (calibrated all folds).
+- H1 primary ridge: D1 +2.25% (p=0.12), D2 +8.12% (p=0.009, 59 days), D3 +14.71% (p=0.027, ridge uncalibrated), E4 +9.09% (p=0.0001, ridge uncalibrated) -> primary gate 0/4.
+- GBR H1: +0.21% / +3.12% / -1.02% / -0.89% (0/4). H2 Greeks unsupported in both families.
+- Overall INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS; scientific_pass=false; F untouched; no gate approval.

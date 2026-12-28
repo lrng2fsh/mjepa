@@ -12,8 +12,10 @@ option-derived study (option-Greek `underlying_price`, first-order Greeks with
 config-defined D1/D2/D3 plus exploratory post-F E4 folds with 63/59/61/122
 evaluation days after the required embargo (see
 `research/LOCAL-DATA-FEASIBILITY.md`; overall `INCONCLUSIVE` because D2 has 59
-days and D3/E4 primary ridge intervals are uncalibrated). It is explicitly
-labelled restricted (`scientific_pass=false`, pending independent review) and
+days, primary gate passes 0/4, and D3/E4 ridge intervals remain uncalibrated;
+v2 GBR is calibrated but does not show option increments over strong GBR
+price-only). It is explicitly labelled restricted (`scientific_pass=false`,
+pending independent review) and
 does not resolve the canonical V1 gaps below: no verified publication/availability
 timestamp, no gamma/rate/dividend fields from second-order Greeks (PROFESSIONAL
 subscription denied under STANDARD), and no stock intraday OHLCV (FREE stock

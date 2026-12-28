@@ -38,7 +38,7 @@ The tracked `configs/v1.json` remains synthetic-only.
 | Shared `quotes_5m` | 14,950,243 overlay and 1,515,514 regime rows, both labeled SPX, across roughly 2,790 sessions | Selected SPX/SPXW contracts, not a full ETF option surface. Index/settlement conventions require a separate protocol. |
 | Local ETF raw collection, 2024-01-02 to 2026-06-30 | 497 sessions × 3 assets; first-order Greeks, bid/ask and OI at 5-minute resolution | Restricted option-derived study only; no verified intraday stock OHLCV or provider availability timestamps. |
 
-The original one-day probe audit remains reproducible with:
+The one-day probe audit remains reproducible with:
 
 ```powershell
 python -m mjepa.data.theta_probe_audit --probe-root data/real_pilot_probe --scope-id theta_v3-operator-authorized-local-2026-12-28
@@ -54,30 +54,34 @@ response also lacks gamma, rate and dividend yield required by the canonical
 Greek schema, so the probe cannot be silently coerced into that schema. See
 `research/ADR-002-real-data-canonical-gaps.md`.
 
-## Restricted fold evaluation (independent review corrections applied)
+## Restricted fold evaluation (v2 after independent review)
 
 An independent review of the first run found early-close post-close row
 contamination, missing configured embargo, ignored multiple-testing/calibration
-gates, pooled B0/B1 defects and provenance-hash gaps. Those were fixed and the
-evaluation was rerun from raw files:
+gates, pooled B0/B1 defects and provenance-hash gaps. Those were fixed
+(`research/REAL-DATA-REVIEW.md`) and the evaluation was extended with a
+pre-specified v2 feature/model iteration:
 
-- observations are filtered to XNYS `[session_open, session_close]`, so
-  early-close dates (2024-07-03, 2024-11-29, 2024-12-24) cannot use stale
-  post-close rows;
+- observations are filtered to XNYS `[session_open, session_close]`;
 - same-session expirations are excluded per `exclude_session_expiration=true`;
 - OI is used only when its observed timestamp is at or before session open;
-- the configured `validation_embargo_sessions=1` excludes the first session of
+- configured `validation_embargo_sessions=1` excludes the first session of
   validation/calibration/evaluation roles (train unchanged);
-- B0 uses per-asset train quantiles (pooled fallback <200); B1 persistence uses
-  the last-6-return RV and per-asset train residuals; B1 EWMA (`lambda=.94`) is
-  included;
-- H1 is the single primary-family comparison; `passes_primary_gate` requires
-  sufficient sample, >=2% relative improvement, positive 95% CI lower bound,
-  one-sided p<0.05, and a calibrated primary model; other comparisons are
-  flagged exploratory;
+- v2 features add log-volatility persistence (`rv6`, `log_rv6`, `log_rv12`,
+  `log_ewma`), IV term-structure slope, IV skew and IV IQR; option features are
+  quotes/IV (`no_greek`) and full adds Greeks;
+- B0 is per-asset train quantiles (pooled fallback <200); B1 uses last-6-return
+  RV, per-asset residuals, and EWMA `lambda=.94`;
+- B2 ridge is **per-asset** with per-asset calibration residual quantiles;
+  B2 HistGB quantile GBR is per-asset with conformal calibration on calibration
+  sessions; all medians/scalers are train-only;
+- H1 remains the single preregistered primary-family comparison
+  (`B2_ridge_no_greek` vs `B2_ridge_price_only`); `passes_primary_gate` requires
+  sufficient sample, >=2% improvement, positive 95% CI lower bound, one-sided
+  p<0.05 and calibrated model; GBR and other comparisons are exploratory;
 - coverage outside 0.75–0.85 marks a model `uncalibrated`.
 
-Run the config-defined development folds D1, D2 and D3 (fold F remains sealed):
+Run the configured non-sealed folds D1, D2, D3 and post-F exploratory E4:
 
 ```powershell
 python -m mjepa.cli research real-pilot --config configs/real_research.json --folds D1,D2,D3,E4
@@ -89,62 +93,75 @@ python -m mjepa.cli research report --config configs/real_research.json --stage 
 | --- | --- | --- | --- | --- |
 | D1 | 146 / 19 / 63 | 63 | 11,313 | EVALUATED |
 | D2 | 211 / 20 / 59 | 59 | 10,797 | INCONCLUSIVE (59 < 60) |
-| D3 | 272 / 20 / 61 | 61 | 11,163 | EVALUATED (primary model uncalibrated) |
-| E4 (post-F extension) | 272 / 20 / 122 | 122 | 22,326 | EVALUATED (primary ridge uncalibrated) |
+| D3 | 272 / 20 / 61 | 61 | 11,163 | EVALUATED |
+| E4 (post-F extension) | 272 / 20 / 122 | 122 | 22,326 | EVALUATED |
 
-**Corrected overall result: `INCONCLUSIVE` / `INCONCLUSIVE_INSUFFICIENT_DAYS`,
+**Overall: `INCONCLUSIVE` / `INCONCLUSIVE_INSUFFICIENT_DAYS`,
 `dev_gate_met=false`, `scientific_pass=false`.** D2 has 59 evaluation days after
-the required one-session embargo, below the pre-registered minimum of 60, so
-the configured fold structure cannot satisfy the day gate without a new
-protocol/preregistration; D3 primary ridge intervals are uncalibrated
-(coverage 0.675–0.680). E4 is an exploratory post-F extension (train/validation/
-calibration same as D3; evaluation 2026-01-02..2026-06-30, 122 days after
-embargo); it does not touch F and is not part of the original preregistered
-D1-D3 family.
+the required one-session embargo (<60); primary dev-fold passes are 0/4
+(required 2). E4 is an exploratory post-F extension (train/validation/calibration
+same as D3; evaluation 2026-01-02..2026-06-30; 122 days after embargo); it does
+not touch F and is not part of the original preregistered D1-D3 family.
 
-- H1 (quotes/IV increment over price-only ridge):
-  - D1: **+23.29%**, 95% CI lower +6.42%, p=0.0001, calibrated, gate pass.
-  - D2: **+20.46%**, p=0.0001, but 59 eval days < 60 → gate false.
-  - D3: **+20.42%**, p=0.0407, but B2 no-Greek coverage 0.680 → uncalibrated → gate false.
-  - E4 (2026 H1): **+17.32%**, 95% CI lower +4.96%, p=0.0001, but primary
-    ridge models uncalibrated (coverage 0.640–0.710) → gate false.
-  - Primary dev-fold passes: **1 of 4** (required 2).
-- H2 (Greek increment over no-Greek ridge): **+1.29%** D1, **-0.26%** D2,
-  **-3.17%** D3, **+3.36%** E4; not a gate pass (D3/E4 ridge uncalibrated).
-- B1 baselines beat B2 full in raw pinball loss:
-  - D1: B2 full 0.2516 beats B1 persistence 0.2562 but loses to B1 EWMA 0.2461.
-  - D2: B1 EWMA 0.2287 < B1 persistence 0.2463 < B2 full 0.2746.
-  - D3: B1 EWMA 0.2466 < B1 persistence 0.2515 < B2 full 0.3437.
-  - E4: B1 persistence 0.2520 < B1 EWMA 0.2547 < B2 full 0.3033.
-  - B1 EWMA beats B2 full in all 4 folds; B1 persistence beats B2 full in 3/4.
-- Calibration failures: D2 `B0_unconditional`; D3 `B0_unconditional`,
-  `B2_ridge_price_only`, `B2_ridge_no_greek`, `B2_ridge_full`; E4
-  `B2_ridge_price_only`, `B2_ridge_no_greek`, `B2_ridge_full`.
+### v2 results
 
-Reports/hashes (ignored `artifacts/`; `report_hash` is the canonical payload
-hash and file SHA-256 is shown separately):
+- **Stronger price-only baseline changed the H1 interpretation:** adding
+  log-volatility persistence features let price-only models absorb most of the
+  earlier apparent option edge. B2 ridge H1 increments are D1 +2.25%
+  (p=0.12), D2 +8.12% (p=0.009, 59 days), D3 +14.71% (p=0.027, ridge
+  uncalibrated), E4 +9.09% (p=0.0001, ridge uncalibrated). Primary gate 0/4.
+- **B2 now beats B1 baselines:** B1 persistence/EWMA never beat B2 ridge full
+  or B2 GBR full in any fold. Example raw losses (lower is better):
+  - D1: B2 ridge full 0.2040, B2 GBR full 0.2121, B1 EWMA 0.2461, B1 persistence 0.2562.
+  - D2: B2 ridge full 0.2055, B2 GBR full 0.2092, B1 EWMA 0.2287, B1 persistence 0.2463.
+  - D3: B2 ridge full 0.2284, B2 GBR full 0.2426, B1 EWMA 0.2466, B1 persistence 0.2515.
+  - E4: B2 ridge full 0.2190, B2 GBR full 0.2315, B1 persistence 0.2520, B1 EWMA 0.2547.
+- **Calibrated GBR does not show option increments:** GBR H1 increments are
+  +0.21% D1, +3.12% D2, -1.02% D3, -0.89% E4 (all GBR calibrated in all folds;
+  GBR H1 gate 0/4). H2 Greek increment is similarly unsupported (ridge
+  +0.43% / -2.50% / -3.43% / +1.67%; GBR -0.43% / +0.26% / -0.43% / -0.44%).
+- **Calibration:** GBR coverage is 0.761–0.815 in all folds (calibrated).
+  Ridge is calibrated in D1/D2 but still uncalibrated in D3 (0.697–0.733) and
+  E4 (0.671–0.717); D2 B0 and D3 B0 are uncalibrated.
+- Primary H1 ridge gate passes 0/4; exploratory GBR H1 gate passes 0/4.
 
-- `artifacts/real_research/D1_evaluation.json`, `D2_evaluation.json`,
-  `D3_evaluation.json`, `E4_evaluation.json`
+### Previous iteration (preserved context)
+
+Before the v2 feature/model iteration, the 497-session run had H1 ridge
+increments D1 +23.29%, D2 +20.46%, D3 +20.42%, E4 +17.32%, but B1 EWMA beat
+B2 ridge full in all four folds and D3/E4 ridge intervals were uncalibrated;
+overall was INCONCLUSIVE (1/4 primary passes). That result is superseded by
+v2; the pre-2026-extension reports remain archived under ignored
+`artifacts/_archive_20261228_pre_2026_extension_*`.
+
+### Reports and hashes (ignored `artifacts/`)
+
+`report_hash` is the canonical payload hash; file SHA-256 is shown separately.
+
+- `artifacts/real_research/D1_evaluation.json`
+  `4921970e33833ec5aed7e273ecd48cfc5e5caa4a4dc8d5da61be991f4f1cb724`
+- `artifacts/real_research/D2_evaluation.json`
+  `08ea489d89c1048a9bcb587d1e279c5f0462d009f2fa414376e5feb14f265c30`
+- `artifacts/real_research/D3_evaluation.json`
+  `6417fb194954106a9a22b3bbf0472e12278c6eff1df8e2caff2f505691ee44ca`
+- `artifacts/real_research/E4_evaluation.json`
+  `ce49a9db04745a1c20163130b0682ea4fe694ade9da91aae10a8e54eb89bee4a`
 - `artifacts/real_research/pilot_report.json` report_hash
-  `6149c43980fe9aa88c57d9871b289ef1a8dd68293fecd452928916bffa2b83b0`;
-  file SHA-256 `93d7bcef78b6ffbf396744742300ca4648408f2d28f2aa418038a62e4e11b92e`
+  `55f4f41ea89423e82cf4e7f5971d8bf4e27f4139a6cd392bc95f7c83037b1f21`;
+  file SHA-256 `33e2ee8e2f0f9ea93bd1cf17af5e9170f4dc4bbfd2bf919a921b89d3bfa6e597`
 - `artifacts/research/walkforward_real.json` report_hash
-  `adfccfb676d601e69e287e3de6c0c629b0193382215d2fe05d3ee66c4d63dd5b`;
-  file SHA-256 `cc39a28995bb40312337377023ffe8b4a7cc2e7e1f405ba17222eebae2697e78`
+  `534c4a49fea323b20b4f81873fb8e0f653ea536b5d3b4574ce41e32325265e11`;
+  file SHA-256 `f0802d871478b98a78e414bc063ee511fe204a3edeacbeea4a7618c0b0183e11`
 - `artifacts/research/development_report.json` report_hash
-  `c7b886fdf21c353333339b05da84886c587a3485c9459ae85ea20500d4866227`;
-  file SHA-256 `c336cc020372444470c1d765294490fefbd653098e41c466f5fbbf6131aa5d94`
-- Pre-extension reports preserved under ignored
-  `artifacts/_archive_20261228_pre_2026_extension_real_research/` and
-  `.../_research/`.
+  `e3e5a642c9eb8fc501e117842a82537788fc916b16110e59d7325128a03e2fb6`;
+  file SHA-256 `93c75c4aa0a6d25d074c399538f8b9995c628cd6bbf9b8edb537c33d969800e7`
 
 ## Remaining limitations
 
 The study uses option-Greek `underlying_price` observations (not verified OHLCV
 bars), has no provider publication/availability timestamps, uses first-order
 Greeks only on a near-ATM 4-strike chain, and treats OI as matched on available
-contracts only. The restricted baseline suite omits B2 quantile GBR/B3/JEPA;
-H1 is a matched ridge ablation and does not prove value over B1. It does not
-resolve ADR-002 canonical gaps, does not unlock sealed holdout F, and is not a
-G0/G1/G2 scientific pass. Do not infer stock OHLCV from Greek `underlying_price`.
+contracts only. The restricted baseline suite includes B0/B1/ridge/HistGB-GBR
+but omits B3 neural and JEPA models. It does not resolve ADR-002 canonical gaps,
+does not unlock sealed holdout F, and is not a G0/G1/G2 scientific pass. Do not
+infer stock OHLCV from Greek `underlying_price`.

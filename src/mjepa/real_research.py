@@ -22,6 +22,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import Ridge
 
 from .config import config_raw
@@ -52,24 +53,24 @@ def _code_revision(root: Path) -> str | None:
 def _environment() -> dict[str, str]:
     return {"python": sys.version.split()[0], "platform": platform.platform()}
 
-FEATURE_NAMES: tuple[str, ...] = (
+PRICE_ONLY_FEATURES = (
     "r1",
     "r3",
     "r6",
+    "rv6",
     "rv12",
+    "log_rv6",
+    "log_rv12",
+    "log_ewma",
+)
+IV_FEATURES = (
     "iv_median",
     "iv_atm",
     "iv_change_6",
-    "spread_rel_median",
-    "quote_valid_frac",
-    "delta_abs_median",
-    "theta_abs_median",
-    "vega_median",
-    "log_oi_sum",
-    "n_contracts",
+    "iv_term_slope",
+    "iv_skew",
+    "iv_iqr",
 )
-PRICE_ONLY_FEATURES = ("r1", "r3", "r6", "rv12")
-IV_FEATURES = ("iv_median", "iv_atm", "iv_change_6")
 QUOTE_FEATURES = (
     "spread_rel_median",
     "quote_valid_frac",
@@ -78,6 +79,7 @@ QUOTE_FEATURES = (
 )
 GREEK_FEATURES = ("delta_abs_median", "theta_abs_median", "vega_median")
 NO_GREEK_FEATURES = PRICE_ONLY_FEATURES + IV_FEATURES + QUOTE_FEATURES
+FEATURE_NAMES: tuple[str, ...] = NO_GREEK_FEATURES + GREEK_FEATURES
 HORIZON_STEPS = 6
 LOOKBACK_STEPS = 12
 RV_FLOOR = 1e-12
@@ -116,7 +118,8 @@ def _option_features_by_timestamp(
     expiry = pd.to_datetime(frame["expiration"], errors="coerce")
     dte = (expiry - pd.Timestamp(session)).dt.days
     min_dte = 1 if exclude_session_expiration else 0
-    frame = frame[(dte >= min_dte) & (dte <= 21)]
+    frame = frame[(dte >= min_dte) & (dte <= 21)].copy()
+    frame["dte"] = dte[(dte >= min_dte) & (dte <= 21)]
     merged = frame.drop_duplicates(key)
     open_ts = pd.Timestamp(session_open) if session_open is not None else None
     oi_frame = oi
@@ -184,11 +187,51 @@ def _option_features_by_timestamp(
         theta_good = theta[np.isfinite(theta)]
         vega = valid["vega_num"]
         vega_good = vega[np.isfinite(vega)]
-        by_ts[ts] = {
-            "iv_median": float(iv_good.median()) if len(iv_good) else float("nan"),
-            "iv_atm": float(atm_good.median())
+        iv_median_value = (
+            float(iv_good.median()) if len(iv_good) else float("nan")
+        )
+        iv_atm_value = (
+            float(atm_good.median())
             if len(atm_good)
-            else (float(iv_good.median()) if len(iv_good) else float("nan")),
+            else iv_median_value
+        )
+        iv_iqr_value = (
+            float(
+                np.quantile(iv_good.to_numpy(dtype=np.float64), 0.75)
+                - np.quantile(iv_good.to_numpy(dtype=np.float64), 0.25)
+            )
+            if len(iv_good) >= 2
+            else float("nan")
+        )
+        atm_valid = atm[atm["iv"].notna()]
+        iv_term_slope = float("nan")
+        if not atm_valid.empty and "dte" in atm_valid.columns:
+            by_dte = (
+                atm_valid[np.isfinite(atm_valid["iv"]) & (atm_valid["iv"] > 0)]
+                .groupby("dte")["iv"]
+                .median()
+                .sort_index()
+            )
+            if len(by_dte) >= 2:
+                iv_term_slope = float(
+                    float(by_dte.iloc[1]) - float(by_dte.iloc[0])
+                )
+        iv_skew = float("nan")
+        if not atm_valid.empty and "right" in atm_valid.columns:
+            atm_good_right = atm_valid[
+                np.isfinite(atm_valid["iv"]) & (atm_valid["iv"] > 0)
+            ]
+            puts = atm_good_right[atm_good_right["right"] == "PUT"]["iv"]
+            calls = atm_good_right[atm_good_right["right"] == "CALL"]["iv"]
+            if len(puts) and len(calls):
+                iv_skew = float(float(puts.median()) - float(calls.median()))
+        by_ts[ts] = {
+            "iv_median": iv_median_value,
+            "iv_atm": iv_atm_value,
+            "iv_change_6": float("nan"),
+            "iv_term_slope": iv_term_slope,
+            "iv_skew": iv_skew,
+            "iv_iqr": iv_iqr_value,
             "spread_rel_median": float(spread_good.median())
             if len(spread_good)
             else float("nan"),
@@ -261,14 +304,27 @@ def build_real_pilot_rows(
         r_h = float(np.sum(future))
         rv_h = float(np.sum(future * future))
         y_h = math.log(max(rv_h, RV_FLOOR))
-        features = {
+        recent6 = log_returns[index - 6 : index]
+        past_rv6_mean = (
+            float(np.mean(recent6 * recent6)) if recent6.shape[0] == 6 else float("nan")
+        )
+        rv6 = float(np.sum(recent6 * recent6))
+        rv12 = float(np.sum(window * window))
+        ewma_variance = float(ewma_by_step[index])
+        features: dict[str, float] = {
             "r1": float(log_returns[index - 1]),
             "r3": float(np.sum(log_returns[index - 3 : index])),
             "r6": float(np.sum(log_returns[index - 6 : index])),
-            "rv12": float(np.sum(window * window)),
+            "rv6": rv6,
+            "rv12": rv12,
+            "log_rv6": math.log(max(rv6, RV_FLOOR)),
+            "log_rv12": math.log(max(rv12, RV_FLOOR)),
+            "log_ewma": math.log(
+                max(HORIZON_STEPS * ewma_variance, RV_FLOOR)
+            ),
         }
         opt = option_features.get(ts, {})
-        for name in FEATURE_NAMES[4:]:
+        for name in FEATURE_NAMES[len(PRICE_ONLY_FEATURES) :]:
             features[name] = float(opt.get(name, float("nan")))
         prev_ts = pd.Timestamp(timestamps[index - 6])
         prev_opt = option_features.get(prev_ts, {})
@@ -276,10 +332,6 @@ def build_real_pilot_rows(
         iv_prev = float(prev_opt.get("iv_atm", float("nan")))
         features["iv_change_6"] = (
             iv_now - iv_prev if np.isfinite(iv_now) and np.isfinite(iv_prev) else float("nan")
-        )
-        recent6 = log_returns[index - 6 : index]
-        past_rv6_mean = (
-            float(np.mean(recent6 * recent6)) if recent6.shape[0] == 6 else float("nan")
         )
         rows.append(
             {
@@ -291,7 +343,7 @@ def build_real_pilot_rows(
                 "RV_H": rv_h,
                 "Y_H": y_h,
                 "past_rv6_mean": past_rv6_mean,
-                "ewma_variance": float(ewma_by_step[index]),
+                "ewma_variance": ewma_variance,
                 "features": features,
             }
         )
@@ -328,28 +380,151 @@ def _fit_residual_ridge(
     calibration_rows: list[dict[str, Any]],
     evaluation_rows: list[dict[str, Any]],
     feature_names: tuple[str, ...],
-    medians: np.ndarray | None,
-) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    x_train, medians = _prepare_matrix(train_rows, feature_names, medians)
-    x_cal, _ = _prepare_matrix(calibration_rows, feature_names, medians)
-    x_eval, _ = _prepare_matrix(evaluation_rows, feature_names, medians)
-    mean = np.mean(x_train, axis=0)
-    scale = np.std(x_train, axis=0)
-    scale = np.where(scale > 1e-8, scale, 1.0)
-    y_train = np.asarray([row["Y_H"] for row in train_rows], dtype=np.float64)
-    model = Ridge(alpha=1.0)
-    model.fit((x_train - mean) / scale, y_train)
-    cal_pred = model.predict((x_cal - mean) / scale)
-    y_cal = np.asarray([row["Y_H"] for row in calibration_rows], dtype=np.float64)
-    residuals = y_cal - cal_pred
-    residual_q = _empirical_quantiles(residuals)
-    pred = model.predict((x_eval - mean) / scale)
+) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
+    """Per-asset ridge point fit with per-asset calibration residual quantiles."""
+
+    evaluation_assets = sorted({str(row["asset_id"]) for row in evaluation_rows})
     predictions = {
-        "q10": pred + residual_q[0],
-        "q50": pred + residual_q[1],
-        "q90": pred + residual_q[2],
+        "q10": np.zeros(len(evaluation_rows), dtype=np.float64),
+        "q50": np.zeros(len(evaluation_rows), dtype=np.float64),
+        "q90": np.zeros(len(evaluation_rows), dtype=np.float64),
     }
-    return predictions, medians
+    per_asset_calibration: dict[str, np.ndarray] = {}
+    all_calibration_residuals: list[np.ndarray] = []
+    models: dict[str, tuple[Ridge, np.ndarray, np.ndarray, np.ndarray]] = {}
+    for asset in evaluation_assets:
+        asset_train = [row for row in train_rows if str(row["asset_id"]) == asset]
+        asset_cal = [row for row in calibration_rows if str(row["asset_id"]) == asset]
+        if not asset_train or not asset_cal:
+            raise ConfigError(f"missing train/calibration rows for asset {asset}")
+        x_train, medians = _prepare_matrix(asset_train, feature_names)
+        x_cal, _ = _prepare_matrix(asset_cal, feature_names, medians)
+        mean = np.mean(x_train, axis=0)
+        scale = np.std(x_train, axis=0)
+        scale = np.where(scale > 1e-8, scale, 1.0)
+        y_train = np.asarray([row["Y_H"] for row in asset_train], dtype=np.float64)
+        model = Ridge(alpha=1.0)
+        model.fit((x_train - mean) / scale, y_train)
+        cal_pred = model.predict((x_cal - mean) / scale)
+        y_cal = np.asarray([row["Y_H"] for row in asset_cal], dtype=np.float64)
+        residuals = y_cal - cal_pred
+        per_asset_calibration[asset] = residuals
+        all_calibration_residuals.append(residuals)
+        models[asset] = (model, medians, mean, scale)
+    pooled_residuals = (
+        np.concatenate(all_calibration_residuals)
+        if all_calibration_residuals
+        else np.zeros(0, dtype=np.float64)
+    )
+    pooled_q = _empirical_quantiles(pooled_residuals)
+    params: dict[str, Any] = {"per_asset": {}}
+    for asset, (model, medians, mean, scale) in models.items():
+        asset_eval_indices = [
+            index
+            for index, row in enumerate(evaluation_rows)
+            if str(row["asset_id"]) == asset
+        ]
+        asset_eval = [evaluation_rows[index] for index in asset_eval_indices]
+        x_eval, _ = _prepare_matrix(asset_eval, feature_names, medians)
+        pred = model.predict((x_eval - mean) / scale)
+        residuals = per_asset_calibration[asset]
+        q = (
+            _empirical_quantiles(residuals)
+            if residuals.size >= 200
+            else pooled_q
+        )
+        params["per_asset"][asset] = {
+            "calibration_rows": int(residuals.size),
+            "used_pooled_fallback": bool(residuals.size < 200),
+        }
+        for local_index, global_index in enumerate(asset_eval_indices):
+            predictions["q10"][global_index] = pred[local_index] + q[0]
+            predictions["q50"][global_index] = pred[local_index] + q[1]
+            predictions["q90"][global_index] = pred[local_index] + q[2]
+    return predictions, params
+
+
+def _fit_quantile_gbr(
+    train_rows: list[dict[str, Any]],
+    calibration_rows: list[dict[str, Any]],
+    evaluation_rows: list[dict[str, Any]],
+    feature_names: tuple[str, ...],
+    *,
+    seed: int = 42,
+) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
+    """Per-asset HistGradientBoosting quantile models with conformal calibration."""
+
+    evaluation_assets = sorted({str(row["asset_id"]) for row in evaluation_rows})
+    predictions = {
+        "q10": np.zeros(len(evaluation_rows), dtype=np.float64),
+        "q50": np.zeros(len(evaluation_rows), dtype=np.float64),
+        "q90": np.zeros(len(evaluation_rows), dtype=np.float64),
+    }
+    params: dict[str, Any] = {
+        "per_asset": {},
+        "params": {
+            "max_iter": 80,
+            "max_depth": 3,
+            "learning_rate": 0.05,
+            "min_samples_leaf": 40,
+            "l2_regularization": 1.0,
+            "random_state": int(seed),
+        },
+    }
+    for asset in evaluation_assets:
+        asset_train = [row for row in train_rows if str(row["asset_id"]) == asset]
+        asset_cal = [row for row in calibration_rows if str(row["asset_id"]) == asset]
+        asset_eval = [row for row in evaluation_rows if str(row["asset_id"]) == asset]
+        if not asset_train or not asset_cal or not asset_eval:
+            raise ConfigError(f"missing rows for GBR asset {asset}")
+        x_train, medians = _prepare_matrix(asset_train, feature_names)
+        x_cal, _ = _prepare_matrix(asset_cal, feature_names, medians)
+        x_eval, _ = _prepare_matrix(asset_eval, feature_names, medians)
+        y_train = np.asarray([row["Y_H"] for row in asset_train], dtype=np.float64)
+        y_cal = np.asarray([row["Y_H"] for row in asset_cal], dtype=np.float64)
+        raw_cal: dict[float, np.ndarray] = {}
+        raw_eval: dict[float, np.ndarray] = {}
+        for tau in (0.1, 0.5, 0.9):
+            model = HistGradientBoostingRegressor(
+                loss="quantile",
+                quantile=tau,
+                max_iter=80,
+                max_depth=3,
+                learning_rate=0.05,
+                min_samples_leaf=40,
+                l2_regularization=1.0,
+                random_state=int(seed),
+            )
+            model.fit(x_train, y_train)
+            raw_cal[tau] = np.asarray(model.predict(x_cal), dtype=np.float64)
+            raw_eval[tau] = np.asarray(model.predict(x_eval), dtype=np.float64)
+        cal_stack = np.sort(np.vstack([raw_cal[tau] for tau in (0.1, 0.5, 0.9)]), axis=0)
+        eval_stack = np.sort(
+            np.vstack([raw_eval[tau] for tau in (0.1, 0.5, 0.9)]), axis=0
+        )
+        conformity = np.maximum(cal_stack[0] - y_cal, y_cal - cal_stack[2])
+        level = min(1.0, 0.8 * (1.0 + 1.0 / max(1, conformity.size)))
+        adjustment = float(np.quantile(conformity, level, method="higher"))
+        median_shift = float(np.median(y_cal - cal_stack[1]))
+        eval_q10 = eval_stack[0] - adjustment
+        eval_q50 = eval_stack[1] + median_shift
+        eval_q90 = eval_stack[2] + adjustment
+        ordered = np.sort(np.vstack([eval_q10, eval_q50, eval_q90]), axis=0)
+        asset_eval_indices = [
+            index
+            for index, row in enumerate(evaluation_rows)
+            if str(row["asset_id"]) == asset
+        ]
+        for local_index, global_index in enumerate(asset_eval_indices):
+            predictions["q10"][global_index] = float(ordered[0, local_index])
+            predictions["q50"][global_index] = float(ordered[1, local_index])
+            predictions["q90"][global_index] = float(ordered[2, local_index])
+        params["per_asset"][asset] = {
+            "conformal_adjustment": adjustment,
+            "median_shift": median_shift,
+            "calibration_conformity_n": int(conformity.size),
+        }
+    return predictions, params
 
 
 def _evaluate_model(
@@ -594,28 +769,38 @@ def _evaluate_fold(
         b1_ewma_pred["q10"][index] = center + q[0]
         b1_ewma_pred["q50"][index] = center + q[1]
         b1_ewma_pred["q90"][index] = center + q[2]
-    full_medians = np.nanmedian(
-        np.asarray(
-            [
-                [float(row["features"].get(name, float("nan"))) for name in FEATURE_NAMES]
-                for row in train_rows
-            ],
-            dtype=np.float64,
-        ),
-        axis=0,
+    train_cfg = raw["train"]
+    assert isinstance(train_cfg, Mapping)
+    model_seed = int(train_cfg.get("final_seed", 42))
+    b2_price_pred, b2_price_params = _fit_residual_ridge(
+        train_rows, cal_rows, eval_rows, PRICE_ONLY_FEATURES
     )
-    full_medians = np.where(np.isfinite(full_medians), full_medians, 0.0)
-    price_medians = full_medians[: len(PRICE_ONLY_FEATURES)]
-    no_greek_idx = [FEATURE_NAMES.index(name) for name in NO_GREEK_FEATURES]
-    no_greek_medians = full_medians[no_greek_idx]
-    b2_price_pred, _ = _fit_residual_ridge(
-        train_rows, cal_rows, eval_rows, PRICE_ONLY_FEATURES, price_medians
+    b2_no_greek_pred, b2_no_greek_params = _fit_residual_ridge(
+        train_rows, cal_rows, eval_rows, NO_GREEK_FEATURES
     )
-    b2_no_greek_pred, _ = _fit_residual_ridge(
-        train_rows, cal_rows, eval_rows, NO_GREEK_FEATURES, no_greek_medians
+    b2_full_pred, b2_full_params = _fit_residual_ridge(
+        train_rows, cal_rows, eval_rows, FEATURE_NAMES
     )
-    b2_full_pred, _ = _fit_residual_ridge(
-        train_rows, cal_rows, eval_rows, FEATURE_NAMES, full_medians
+    gbr_price_pred, gbr_price_params = _fit_quantile_gbr(
+        train_rows,
+        cal_rows,
+        eval_rows,
+        PRICE_ONLY_FEATURES,
+        seed=model_seed,
+    )
+    gbr_no_greek_pred, gbr_no_greek_params = _fit_quantile_gbr(
+        train_rows,
+        cal_rows,
+        eval_rows,
+        NO_GREEK_FEATURES,
+        seed=model_seed,
+    )
+    gbr_full_pred, gbr_full_params = _fit_quantile_gbr(
+        train_rows,
+        cal_rows,
+        eval_rows,
+        FEATURE_NAMES,
+        seed=model_seed,
     )
     evaluation: dict[str, Any] = {
         "B0_unconditional": _evaluate_model("B0_unconditional", eval_rows, b0_pred),
@@ -628,6 +813,13 @@ def _evaluate_fold(
             "B2_ridge_no_greek", eval_rows, b2_no_greek_pred
         ),
         "B2_ridge_full": _evaluate_model("B2_ridge_full", eval_rows, b2_full_pred),
+        "B2_gbr_price_only": _evaluate_model(
+            "B2_gbr_price_only", eval_rows, gbr_price_pred
+        ),
+        "B2_gbr_no_greek": _evaluate_model(
+            "B2_gbr_no_greek", eval_rows, gbr_no_greek_pred
+        ),
+        "B2_gbr_full": _evaluate_model("B2_gbr_full", eval_rows, gbr_full_pred),
     }
     daily = {name: item["daily_loss_series"] for name, item in evaluation.items()}
     comparison_specs = {
@@ -654,6 +846,26 @@ def _evaluate_fold(
         "B2_ridge_price_only_vs_B1_persistence": (
             "B1_persistence",
             "B2_ridge_price_only",
+        ),
+        "B2_gbr_no_greek_vs_B2_gbr_price_only": (
+            "B2_gbr_price_only",
+            "B2_gbr_no_greek",
+        ),
+        "B2_gbr_full_vs_B2_gbr_no_greek": (
+            "B2_gbr_no_greek",
+            "B2_gbr_full",
+        ),
+        "B2_gbr_full_vs_B2_gbr_price_only": (
+            "B2_gbr_price_only",
+            "B2_gbr_full",
+        ),
+        "B2_gbr_full_vs_B1_persistence": (
+            "B1_persistence",
+            "B2_gbr_full",
+        ),
+        "B2_gbr_full_vs_B1_ewma": (
+            "B1_ewma",
+            "B2_gbr_full",
         ),
     }
     primary_key = "B2_ridge_no_greek_vs_B2_ridge_price_only"
@@ -726,6 +938,9 @@ def _evaluate_fold(
     h1 = _gate_fields(primary_key)
     h2 = _gate_fields("B2_ridge_full_vs_B2_ridge_no_greek")
     combined = _gate_fields("B2_ridge_full_vs_B2_ridge_price_only")
+    gbr_h1 = _gate_fields("B2_gbr_no_greek_vs_B2_gbr_price_only")
+    gbr_h2 = _gate_fields("B2_gbr_full_vs_B2_gbr_no_greek")
+    gbr_combined = _gate_fields("B2_gbr_full_vs_B2_gbr_price_only")
     uncalibrated_models = [
         name
         for name, item in evaluation.items()
@@ -742,6 +957,9 @@ def _evaluate_fold(
             "B2_ridge_price_only",
             "B2_ridge_no_greek",
             "B2_ridge_full",
+            "B2_gbr_price_only",
+            "B2_gbr_no_greek",
+            "B2_gbr_full",
         )
     }
     b1_beats_b2_full = bool(
@@ -751,6 +969,14 @@ def _evaluate_fold(
     b1_ewma_beats_b2_full = bool(
         evaluation["B1_ewma"]["pinball_loss"]
         < evaluation["B2_ridge_full"]["pinball_loss"]
+    )
+    b1_beats_b2_gbr_full = bool(
+        evaluation["B1_persistence"]["pinball_loss"]
+        < evaluation["B2_gbr_full"]["pinball_loss"]
+    )
+    b1_ewma_beats_b2_gbr_full = bool(
+        evaluation["B1_ewma"]["pinball_loss"]
+        < evaluation["B2_gbr_full"]["pinball_loss"]
     )
     split_sha256 = canonical_json_sha256(
         {
@@ -819,6 +1045,10 @@ def _evaluate_fold(
         "min_eval_sessions": min_days,
         "sufficient_sample": sufficient,
         "feature_names": list(FEATURE_NAMES),
+        "price_only_feature_names": list(PRICE_ONLY_FEATURES),
+        "iv_feature_names": list(IV_FEATURES),
+        "quote_feature_names": list(QUOTE_FEATURES),
+        "greek_feature_names": list(GREEK_FEATURES),
         "no_greek_feature_names": list(NO_GREEK_FEATURES),
         "feature_missingness": missingness,
         "baseline_params": {
@@ -830,16 +1060,29 @@ def _evaluate_fold(
             "b1_residual_quantiles": (
                 "per-asset train residual quantiles; pooled fallback when n<200"
             ),
-            "b2_feature_medians": "train only",
+            "b2_ridge": {
+                "price_only": b2_price_params,
+                "no_greek": b2_no_greek_params,
+                "full": b2_full_params,
+                "feature_medians": "per-asset train only",
+            },
+            "b2_gbr": {
+                "price_only": gbr_price_params,
+                "no_greek": gbr_no_greek_params,
+                "full": gbr_full_params,
+            },
             "restricted_baseline_suite": (
-                "B0, B1 persistence/EWMA, B2 ridge price-only/no-Greek/full; "
-                "B2 quantile GBR, B3 and JEPA are not evaluated in this restricted study"
+                "B0, B1 persistence/EWMA, B2 ridge and B2 HistGB quantile GBR "
+                "for price-only/no-Greek/full; B3 and JEPA are not evaluated in "
+                "this restricted study"
             ),
         },
         "calibration_primary": calibration_primary,
         "uncalibrated_models": uncalibrated_models,
         "b1_persistence_beats_b2_full": b1_beats_b2_full,
         "b1_ewma_beats_b2_full": b1_ewma_beats_b2_full,
+        "b1_persistence_beats_b2_gbr_full": b1_beats_b2_gbr_full,
+        "b1_ewma_beats_b2_gbr_full": b1_ewma_beats_b2_gbr_full,
         "target": {
             "name": "Y_6",
             "definition": "ln(max(sum(6 future 5m log-return^2), 1e-12)) same-session",
@@ -862,6 +1105,9 @@ def _evaluate_fold(
         "h1_quotes_iv_increment": h1,
         "h2_greek_increment": h2,
         "full_vs_price_only": combined,
+        "gbr_h1_quotes_iv_increment": gbr_h1,
+        "gbr_h2_greek_increment": gbr_h2,
+        "gbr_full_vs_price_only": gbr_combined,
         "limitations": [
             "restricted study on option-Greek underlying_price observations, "
             "not verified OHLCV bars",
@@ -875,8 +1121,8 @@ def _evaluate_fold(
             "quote fields use Greek-endpoint bid/ask (verified equal on overlap)",
             "no volume/OI full-chain completeness claim; OI matched only when "
             "observed timestamp is at or before session open",
-            "restricted baseline suite omits B2 quantile GBR/B3/JEPA; "
-            "H1 is a matched ridge ablation and does not prove value over B1",
+            "restricted baseline suite omits B3/JEPA; primary H1 is the matched "
+            "ridge ablation and does not prove value over B1",
             "central-80% coverage is row-pooled (not dependence-aware); "
             "coverage outside 0.75-0.85 marks the model uncalibrated",
             "no sealed holdout F access, no G0/G1/G2 claim, no tuning on evaluation sessions",
@@ -886,12 +1132,17 @@ def _evaluate_fold(
             "configured embargo session count applied to validation/calibration/evaluation",
             "B0 uses per-asset train quantiles (pooled fallback if n<200); "
             "B1 persistence/EWMA use per-asset train residual quantiles",
-            "B2 ridge point fit on train, residual quantiles on calibration sessions",
+            "B2 ridge is per-asset: point fit on train, per-asset residual quantiles "
+            "on calibration sessions",
+            "B2 HistGB quantile GBR is per-asset with conformal calibration on "
+            "calibration sessions",
+            "feature set v2 adds log volatility persistence, IV term slope, IV skew "
+            "and IV dispersion; all medians/scalers train-only",
             "paired block bootstrap uses configured block length, resamples, seed "
             "and min_eval_sessions",
             "primary H1 gate requires >=2% improvement, positive 95% CI lower bound "
             "and one-sided p<0.05; other comparisons are exploratory",
-            "if B1 persistence/EWMA beats B2 full, that negative result is preserved",
+            "if B1 persistence/EWMA beats B2 models, that negative result is preserved",
             "scientific_pass remains false pending independent review",
         ],
     }
@@ -1003,6 +1254,15 @@ def run_real_pilot(
         for item in fold_reports.values()
         if bool(item.get("h1_quotes_iv_increment", {}).get("passes_primary_gate"))
     )
+    gbr_positive_folds = sum(
+        1
+        for item in fold_reports.values()
+        if bool(
+            item.get("gbr_h1_quotes_iv_increment", {}).get(
+                "passes_primary_gate"
+            )
+        )
+    )
     dev_gate_met = bool(all_sufficient and positive_folds >= min_positive)
     if all_sufficient:
         status = "DEV_GATE_MET_PENDING_REVIEW" if dev_gate_met else "DEV_GATE_NOT_MET"
@@ -1042,12 +1302,23 @@ def run_real_pilot(
                 "h1_quotes_iv_increment": report["h1_quotes_iv_increment"],
                 "h2_greek_increment": report["h2_greek_increment"],
                 "full_vs_price_only": report["full_vs_price_only"],
+                "gbr_h1_quotes_iv_increment": report[
+                    "gbr_h1_quotes_iv_increment"
+                ],
+                "gbr_h2_greek_increment": report["gbr_h2_greek_increment"],
+                "gbr_full_vs_price_only": report["gbr_full_vs_price_only"],
                 "calibration_primary": report["calibration_primary"],
                 "uncalibrated_models": report["uncalibrated_models"],
                 "b1_persistence_beats_b2_full": report[
                     "b1_persistence_beats_b2_full"
                 ],
                 "b1_ewma_beats_b2_full": report["b1_ewma_beats_b2_full"],
+                "b1_persistence_beats_b2_gbr_full": report[
+                    "b1_persistence_beats_b2_gbr_full"
+                ],
+                "b1_ewma_beats_b2_gbr_full": report[
+                    "b1_ewma_beats_b2_gbr_full"
+                ],
                 "report_path": report["report_path"],
                 "report_hash": report["report_hash"],
             }
@@ -1056,6 +1327,7 @@ def run_real_pilot(
         "fold_reports": fold_reports,
         "all_folds_sufficient": all_sufficient,
         "positive_dev_folds": positive_folds,
+        "gbr_positive_dev_folds": gbr_positive_folds,
         "min_positive_dev_folds": min_positive,
         "dev_gate_met": dev_gate_met,
         "calibration_failures": {

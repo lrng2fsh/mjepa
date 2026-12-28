@@ -298,20 +298,19 @@ Synthetic walk-forward reports remain **BLOCKED**
 (`SYNTHETIC_REHEARSAL_INCOMPLETE`) and synthetic D1 evaluation is
 `INCONCLUSIVE` (19 sessions < 60); D2/D3 synthetic folds are `NOT_MATERIALIZED`,
 never invented. On `configs/real_research.json`, 497 XNYS sessions
-(2024-01-02..2026-06-30; 374 dev sessions + 123 post-F 2026 H1 sessions) were
-collected locally with 2,911 final-pass requests (0 failures) under the raised
-5,000-request cap; sealed F (2025-07-01..2026-01-01) was not accessed.
-Independent review found and we fixed early-close post-close contamination,
-missing configured embargo, multiple-testing/calibration gate gaps and
-provenance checks. The corrected restricted runs have eval days D1 63, D2 59
-(<60), D3 61, E4 122 and report **INCONCLUSIVE /
-INCONCLUSIVE_INSUFFICIENT_DAYS** with `dev_gate_met=false`,
-`scientific_pass=false`: H1 quotes/IV increment is +23.29% D1, +20.46% D2,
-+20.42% D3, +17.32% E4, but only D1 passes the calibrated/sufficient gate
-(1 of 4, required 2); H2 Greek increment is +1.29%/-0.26%/-3.17%/+3.36% and
-unsupported; B1 EWMA beats B2 full in all 4 folds and B1 persistence in 3/4;
-D3/E4 primary ridge models are uncalibrated (coverage 0.640–0.710); ADR-002
-canonical gaps remain. Fold `F` remains sealed.
+(2024-01-02..2026-06-30; 374 dev + 123 post-F 2026 H1) were collected locally
+with 2,911 final-pass requests (0 failures) under the raised 5,000-request cap;
+sealed F (2025-07-01..2026-01-01) was not accessed. Independent review fixes
+plus a v2 feature/model iteration added log-volatility persistence, IV term
+slope/skew/IQR, per-asset calibrated ridge and HistGB quantile GBR. Corrected
+runs have eval days D1 63, D2 59 (<60), D3 61, E4 122 and remain **INCONCLUSIVE
+/ INCONCLUSIVE_INSUFFICIENT_DAYS** (`dev_gate_met=false`,
+`scientific_pass=false`, primary passes 0/4): B2 ridge/GBR now beat B1
+baselines in all folds, GBR is calibrated in all folds, but option increments
+shrink with the stronger price-only baseline (ridge H1 +2.25%/+8.12%/+14.71%/
++9.09%; GBR H1 +0.21%/+3.12%/-1.02%/-0.89%) and H2 Greeks are unsupported;
+D3/E4 ridge intervals remain uncalibrated (0.671–0.733); ADR-002 canonical gaps
+remain. Fold `F` remains sealed.
 
 ```bash
 python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run
