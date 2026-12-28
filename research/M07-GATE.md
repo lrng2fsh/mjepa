@@ -38,3 +38,10 @@ Approved next scope: None; do not start M08+ or unlock F. Provide written data r
 - H1 primary ridge: D1 +2.25% (p=0.12), D2 +8.12% (p=0.009, 59 days), D3 +14.71% (p=0.027, ridge uncalibrated), E4 +9.09% (p=0.0001, ridge uncalibrated) -> primary gate 0/4.
 - GBR H1: +0.21% / +3.12% / -1.02% / -0.89% (0/4). H2 Greeks unsupported in both families.
 - Overall INCONCLUSIVE / INCONCLUSIVE_INSUFFICIENT_DAYS; scientific_pass=false; F untouched; no gate approval.
+
+## Update 2026-12-28 ? pre-registered restricted JEPA vs B3 serious test (E6)
+
+- Frozen protocol `research/JEPA-SERIOUS-TEST-PROTOCOL.md`/config `configs/real_research_jepa.json`; fresh post-E5 E6 2026-10-01..2026-12-28 (61 sessions, 60 eval days after embargo; 366/366 files complete).
+- Result **NOT_SUPPORTED** (`scientific_pass=false`): JEPA finetuned 0.29309 vs matched B3 0.23227 (-26.19%, p=0.9989); JEPA collapsed all seeds (rank 1.262?1.300 <8); calibrated coverage (JEPA .842, B3 .755).
+- E6 tabular baselines: B1 .24785, B2 ridge full .20933, B2 GBR full .22774. Report hash `314b68ef?`, file SHA `7f9c01d5?`; full record `research/JEPA-SERIOUS-TEST-RESULT.md`.
+- No tuning on E6; no G0/G1/G2; F untouched; E5 preserved separately.

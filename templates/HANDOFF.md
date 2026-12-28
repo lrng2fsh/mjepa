@@ -40,3 +40,22 @@
   `artifacts/_archive_before_E5_20261228/` before the E5 walk-forward/report.
 - **Decision:** restricted v2 candidate remains unvalidated. Do not tune on
   E5 or claim G0/G1/G2. ADR-002 gaps and independent review remain open.
+
+## Pre-registered restricted JEPA vs B3 serious test (E6, 2026-12-28)
+
+- Protocol `research/JEPA-SERIOUS-TEST-PROTOCOL.md` and config
+  `configs/real_research_jepa.json` committed at `1afefb2`/`bd70839` before
+  scoring E6 (fresh post-E5 2026-10-01..2026-12-28; 61 sessions, 60 eval days
+  after embargo, 8,784 eval rows; 366/366 Greek/OI files present).
+- Result **NOT_SUPPORTED** (`scientific_pass=false`): JEPA finetuned pinball
+  loss 0.29309 vs matched supervised B3 0.23227 (relative -26.19%, 95% CI
+  [-0.0967,-0.0239], p=0.9989); JEPA encoder collapsed all 3 seeds (effective
+  rank 1.262-1.300 < 8). Coverage calibrated (JEPA 0.842, B3 0.755).
+- E6 tabular baselines on same rows: B1 persistence 0.24785, B2 ridge full
+  0.20933, B2 GBR full 0.22774. Artifacts: `artifacts/jepa_serious_test/E6_report.json`
+  report hash `314b68efc722e4b5459fe0986c04b41a3a81b767332ad6163e77e142cd906796`,
+  file SHA-256 `7f9c01d5daf359224e66a36cb735569ba0761b849384d55450e1b1b4005235cf`.
+- Decision: this restricted small-GRU JEPA implementation is not supported.
+  Do not tune on E6; any further JEPA work requires a new architecture question
+  and a fresh untouched evaluation window. E5 is preserved separately; F
+  untouched; no G0/G1/G2 claim.

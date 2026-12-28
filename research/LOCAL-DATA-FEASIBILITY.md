@@ -156,6 +156,23 @@ v2; the pre-2026-extension reports remain archived under ignored
   `e3e5a642c9eb8fc501e117842a82537788fc916b16110e59d7325128a03e2fb6`;
   file SHA-256 `93c75c4aa0a6d25d074c399538f8b9995c628cd6bbf9b8edb537c33d969800e7`
 
+## Serious restricted JEPA vs B3 test (E6, post-E5)
+
+After the frozen E5 result, a separate pre-registered JEPA test was run on a
+fresh post-E5 window E6 (2026-10-01..2026-12-28; 61 sessions, 60 evaluation
+days after embargo; E6 raw files 366/366 complete). The protocol is
+`research/JEPA-SERIOUS-TEST-PROTOCOL.md` (config
+`configs/real_research_jepa.json`, code revision `bd70839`).
+
+Result: **NOT_SUPPORTED** (`scientific_pass=false`). JEPA finetuned pinball
+loss 0.29309 vs matched B3 supervised 0.23227 (relative −26.19%, 95% CI
+[-0.0967,-0.0239], p=0.9989); JEPA collapsed to effective rank 1.267 on all
+three seeds; coverage calibrated (JEPA 0.842, B3 0.755). E6 tabular baselines
+on the same rows: B1 persistence 0.24785, B2 ridge full 0.20933, B2 GBR full
+0.22774. Details/hashes: `research/JEPA-SERIOUS-TEST-RESULT.md`
+(report hash `314b68ef...`, file SHA-256 `7f9c01d5...`). E5 is preserved as the
+prior frozen tabular study (`research/PROSPECTIVE-V2-E5.md`).
+
 ## Remaining limitations
 
 The study uses option-Greek `underlying_price` observations (not verified OHLCV

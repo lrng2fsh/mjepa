@@ -310,7 +310,11 @@ baselines in all folds, GBR is calibrated in all folds, but option increments
 shrink with the stronger price-only baseline (ridge H1 +2.25%/+8.12%/+14.71%/
 +9.09%; GBR H1 +0.21%/+3.12%/-1.02%/-0.89%) and H2 Greeks are unsupported;
 D3/E4 ridge intervals remain uncalibrated (0.671–0.733); ADR-002 canonical gaps
-remain. Fold `F` remains sealed.
+remain. Frozen E5 confirmed the ridge calibration failure. A separate
+pre-registered restricted JEPA vs matched B3 test on fresh E6 (2026 H2,
+60 evaluation days) was **NOT_SUPPORTED**: JEPA loss 0.29309 vs B3 0.23227
+(-26.19%, p=0.9989), JEPA encoder collapsed (rank 1.267); see
+`research/JEPA-SERIOUS-TEST-RESULT.md`. Fold `F` remains sealed.
 
 ```bash
 python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run
@@ -320,6 +324,7 @@ python -m mjepa.cli research report --config configs/v1.json --stage development
 python -m mjepa.cli research real-pilot --config configs/real_research.json --folds D1,D2,D3,E4
 python -m mjepa.cli research walkforward --config configs/real_research.json --folds D1,D2,D3,E4
 python -m mjepa.cli research report --config configs/real_research.json --stage development
+python -m mjepa.cli research jepa-test --config configs/real_research_jepa.json --fold E6
 pytest -q tests/scientific/test_holdout_guard.py tests/scientific/test_paired_cohort.py
 pytest -q
 ```

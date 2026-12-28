@@ -137,7 +137,7 @@
     "M07": {
       "status": "IN_PROGRESS",
       "approved_gate": "PENDING",
-      "reviewer_decision": "RESTRICTED_DEV_INCONCLUSIVE_PENDING_REVIEW",
+      "reviewer_decision": "RESTRICTED_DEV_AND_JEPA_TEST_NEGATIVE_PENDING_REVIEW",
       "evidence": [
         "templates/HANDOFF.md",
         "research/M07-GATE.md",
@@ -150,7 +150,10 @@
         "artifacts/real_research/E4_evaluation.json",
         "artifacts/real_research/pilot_report.json",
         "artifacts/research/walkforward_real.json",
-        "artifacts/research/development_report.json"
+        "artifacts/research/development_report.json",
+        "research/JEPA-SERIOUS-TEST-PROTOCOL.md",
+        "research/JEPA-SERIOUS-TEST-RESULT.md",
+        "artifacts/jepa_serious_test/E6_report.json"
       ]
     },
     "M08": {

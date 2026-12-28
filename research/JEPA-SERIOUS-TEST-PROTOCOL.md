@@ -63,3 +63,14 @@ calibration same as D3: train 2024-01-01..2025-02-01, validation
 - Secondary report: vs E6 tabular baselines (B1 persistence/EWMA, B2 ridge,
   B2 GBR) computed on the same rows; no claim of G0/G1/G2 and no sealed
   holdout F unlock.
+
+## Outcome recorded after the frozen E6 run (2026-12-28)
+
+Status **NOT_SUPPORTED** (`scientific_pass=false`): E6 completion 366/366 files,
+61 sessions, 60 evaluation days, 8,784 rows. JEPA finetuned pinball 0.29309 vs
+matched B3 0.23227; relative improvement -26.19%, paired 95% CI [-0.0967,
+-0.0239], p=0.9989. JEPA encoder collapsed on all seeds (effective rank
+1.262-1.300 < 8). Coverage calibrated (JEPA 0.842, B3 0.755). E6 tabular
+baselines: B1 0.24785, B2 ridge full 0.20933, B2 GBR full 0.22774. Full record:
+`research/JEPA-SERIOUS-TEST-RESULT.md`; report hash
+`314b68efc722e4b5459fe0986c04b41a3a81b767332ad6163e77e142cd906796`.

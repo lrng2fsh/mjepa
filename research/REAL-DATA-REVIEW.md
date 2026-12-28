@@ -45,6 +45,17 @@ weaker price-only linear baseline; with log-vol features and nonlinear GBR it
 mostly disappears. Previous reports remain archived under ignored
 `artifacts/_archive_20261228_pre_2026_extension_*` for the pre-2026 extension.
 
+## Serious JEPA vs B3 test (E6)
+
+Separate pre-registered E6 test (2026-10-01..2026-12-28; 61 sessions/60 eval
+days; protocol hash `9d5e0f84…`, code revision `bd70839`): **NOT_SUPPORTED**.
+JEPA finetuned 0.29309 vs matched B3 0.23227 (-26.19%, p=0.9989); JEPA
+collapsed all seeds (effective rank 1.262–1.300); calibrated coverage but
+worse than E6 tabular baselines (ridge full 0.20933, GBR full 0.22774, B1
+0.24785). Report hash `314b68ef…`, file SHA `7f9c01d5…`. Full record:
+`research/JEPA-SERIOUS-TEST-RESULT.md`. E5 remains the separate frozen
+tabular study (`research/PROSPECTIVE-V2-E5.md`).
+
 ## Corrected outcome (rerun on local raw data)
 
 - Status: `INCONCLUSIVE` / `INCONCLUSIVE_INSUFFICIENT_DAYS`; `dev_gate_met=false`;
