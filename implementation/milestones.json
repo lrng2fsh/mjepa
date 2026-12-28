@@ -1,6 +1,6 @@
 {
   "spec_version": "1.0.0",
-  "notes": "M00-M03 engineering gates approved by operator 2026-12-28; operator granted broad continuation permission 2026-12-28 while scientific/rights gates remain fail-closed. M04 engineering baselines/labels/evaluation complete on synthetic path; synthetic evaluation is INCONCLUSIVE (19 evaluation sessions < 60) and scientific gate is not passed. M05 tokenizer engineering and M06 JEPA/B3 smoke/audit engineering complete on synthetic path; M04-M06 gate approvals remain PENDING independent review. M07 preregistration/trial-ledger/cohort/holdout/report engineering implemented, but its scientific execution is BLOCKED_G0_RIGHTS (real data BLOCKED_REAL_DATA; synthetic D1 INCONCLUSIVE, D2/D3 not materialized). M12 local SQLite registry and M13 read-only localhost API/offline Studio report implemented on synthetic/local path with pending independent review. M11 local/mock-only decision adapter implemented; live Jev/external calls remain denied by default and G5 is unmeasured. Synthetic M06 controls are mechanics checks only and do not qualify G2. M08/M09/M10/M14/M15 require scientific/economic/rights evidence or are deferred/not authorized. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
+  "notes": "M00-M03 engineering gates approved by operator 2026-12-28; operator granted broad continuation permission 2026-12-28 while scientific/rights gates remain fail-closed. M04 engineering baselines/labels/evaluation complete on synthetic path; synthetic evaluation is INCONCLUSIVE (19 evaluation sessions < 60) and scientific gate is not passed. M05 tokenizer engineering and M06 JEPA/B3 smoke/audit engineering complete on synthetic path; M04-M06 gate approvals remain PENDING independent review. M07 preregistration/trial-ledger/cohort/holdout/report engineering implemented, but its scientific execution is BLOCKED_G0_RIGHTS (real data BLOCKED_REAL_DATA; synthetic D1 INCONCLUSIVE, D2/D3 not materialized). M12 local SQLite registry and M13 read-only localhost API/offline Studio report implemented on synthetic/local path with pending independent review. M11 local/mock-only decision adapter implemented; live Jev/external calls remain denied by default and G5 is unmeasured. M10 synthetic-only economic fills/ledger/replay/report mechanics implemented; status INCONCLUSIVE/SYNTHETIC_MECHANICS_ONLY, G4 not attempted. Synthetic M06 controls are mechanics checks only and do not qualify G2. M08/M09/M14/M15 require scientific/economic/rights evidence or are deferred/not authorized. Dependencies are necessary, not sufficient. Scientific/rights gates in card and master plan also required. M09 optional prerequisite for scenario-based M10, not historical replay.",
   "milestones": [
     {
       "id": "M00",
@@ -120,7 +120,7 @@
       "depends_on": [
         "M07"
       ],
-      "status": "PLANNED",
+      "status": "ENGINEERING_PASS",
       "conditional": true,
       "review_required": true
     },

@@ -373,3 +373,29 @@ pytest -q
 G5 utility on authorized independent data remains unmeasured/blocked; provider
 confidence is never treated as a calibrated market probability and cannot
 override risk/forecast policy.
+
+## M10 — synthetic-only economic replay, fills and cash ledger
+
+M10 adds `src/mjepa/economic/{fills,ledger,replay,ffa}.py`: exact long-straddle
+entry/exit debit/proceeds with configured multiplier, slippage and per-contract
+fees (golden $3.00 case), conservative zero-proceeds unresolved exits, doubled
+half-spread stress helper, chronological cash/position ledger with capital,
+per-position/total-open/per-asset/max-position limits, duplicate/out-of-order
+fill rejection and cash conservation; synthetic canonical-quote replay using
+t+5m entry, t+30m scheduled exit, real bid/ask only, deterministic no-signal
+and always-enter comparators plus train-only signal thresholds (calibration
+void blocks signal), and local-only FFA fixture export with no orders/trade
+endpoint. `economic report` produces aligned daily P&L comparisons and marks
+status `INCONCLUSIVE`/`SYNTHETIC_MECHANICS_ONLY` (G4 not attempted; no real or
+profitability claim).
+
+```bash
+python -m mjepa.cli economic replay --config configs/v1.json --fold D1 --synthetic
+python -m mjepa.cli economic report --config configs/v1.json --fold D1 --synthetic
+pytest -q tests/unit/test_fills.py tests/unit/test_ledger.py tests/scientific/test_economic_causality.py
+pytest -q
+```
+
+Replay/report artifacts are under ignored `artifacts/<fold>_economic_synthetic/`.
+Real-data replay/report paths fail closed pending G0/rights, frozen champion
+and explicit review.

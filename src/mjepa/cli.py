@@ -159,6 +159,17 @@ def build_parser() -> argparse.ArgumentParser:
     rqueue.add_argument("--config", required=True)
     rqueue.add_argument("--dry-run", action="store_true")
 
+    economic = subparsers.add_parser("economic", help="synthetic-only economic replay/report")
+    economic_sub = economic.add_subparsers(dest="economic_command", required=True)
+    ereplay = economic_sub.add_parser("replay", help="replay synthetic straddle fills/ledger")
+    ereplay.add_argument("--config", required=True)
+    ereplay.add_argument("--fold", default="D1")
+    ereplay.add_argument("--synthetic", action="store_true")
+    ereport = economic_sub.add_parser("report", help="paired synthetic economic report")
+    ereport.add_argument("--config", required=True)
+    ereport.add_argument("--fold", default="D1")
+    ereport.add_argument("--synthetic", action="store_true")
+
     decision = subparsers.add_parser("decision", help="optional local/mock decision adapter")
     decision_sub = decision.add_subparsers(dest="decision_command", required=True)
     dcheck = decision_sub.add_parser("check", help="validate decision policy/contract")
@@ -610,6 +621,30 @@ def _cmd_research_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_economic_replay(args: argparse.Namespace) -> int:
+    from .economic.replay import run_synthetic_economic_replay
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        run_synthetic_economic_replay(
+            config, fold_id=str(args.fold), synthetic=synthetic
+        )
+    )
+    return 0
+
+
+def _cmd_economic_report(args: argparse.Namespace) -> int:
+    from .economic.replay import build_economic_report
+
+    config = load_config(Path(args.config))
+    synthetic = bool(args.synthetic) or config.raw["mode"] == "synthetic"
+    _emit_json(
+        build_economic_report(config, fold_id=str(args.fold), synthetic=synthetic)
+    )
+    return 0
+
+
 def _cmd_decision_check(args: argparse.Namespace) -> int:
     from .decision.policy import decision_check
 
@@ -750,6 +785,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_registry_init(args)
         if args.command == "registry" and args.registry_command == "list":
             return _cmd_registry_list(args)
+        if args.command == "economic" and args.economic_command == "replay":
+            return _cmd_economic_replay(args)
+        if args.command == "economic" and args.economic_command == "report":
+            return _cmd_economic_report(args)
         if args.command == "decision" and args.decision_command == "check":
             return _cmd_decision_check(args)
         if args.command == "api" and args.api_command == "check":

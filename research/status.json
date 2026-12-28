@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "spec_version": "1.0.0",
-  "branch": "feat/m11-decision-adapter",
+  "branch": "feat/m10-economic-replay",
   "approved_gates": {
     "engineering": {
       "status": "APPROVED",
@@ -148,7 +148,18 @@
     },
     "M08": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
     "M09": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
-    "M10": {"status": "PLANNED", "approved_gate": "PENDING", "evidence": []},
+    "M10": {
+      "status": "ENGINEERING_PASS",
+      "approved_gate": "PENDING",
+      "reviewer_decision": "SYNTHETIC_MECHANICS_ONLY_PENDING_REVIEW",
+      "evidence": [
+        "templates/HANDOFF.md",
+        "research/M10-GATE.md",
+        "src/mjepa/economic",
+        "tests/unit/test_fills.py",
+        "tests/scientific/test_economic_causality.py"
+      ]
+    },
     "M11": {
       "status": "ENGINEERING_PASS",
       "approved_gate": "PENDING",
