@@ -183,9 +183,9 @@ def build_parser() -> argparse.ArgumentParser:
     rjepa.add_argument("--raw-root", default="data/real_research_raw")
     rjepa.add_argument("--fold", default="E6")
     rjepa.add_argument("--seeds", default="42,43,44")
-    rjepa.add_argument("--pretrain-epochs", type=int, default=5)
-    rjepa.add_argument("--supervised-epochs", type=int, default=10)
-    rjepa.add_argument("--finetune-epochs", type=int, default=5)
+    rjepa.add_argument("--pretrain-epochs", type=int, default=6)
+    rjepa.add_argument("--supervised-epochs", type=int, default=12)
+    rjepa.add_argument("--finetune-epochs", type=int, default=6)
     rjepa.add_argument("--learning-rate", type=float, default=3e-4)
 
     world = subparsers.add_parser("world", help="synthetic residual scenario library")

@@ -10,6 +10,7 @@ from mjepa.jepa_real_test import (
     _conformal_adjust,
     _pinball_loss,
     _predict,
+    _pretrain_jepa,
     _train_supervised,
 )
 
@@ -41,6 +42,8 @@ def test_small_jepa_b3_shapes_and_monotone_quantiles() -> None:
     target = jepa.target_outputs(dataset.x)
     assert context.shape == target.shape == (len(dataset), 12, 64)
     jepa.ema_update(0.9)
+    _, history = _pretrain_jepa(dataset, seed=42, epochs=1, learning_rate=1e-3)
+    assert len(history) == 1 and np.isfinite(history[0])
 
 
 def test_supervised_training_and_conformal_adjust_finite() -> None:

@@ -569,9 +569,9 @@ def run_jepa_test(
     raw_root: str | Path = "data/real_research_raw",
     fold_id: str = "E5",
     seeds: Sequence[int] = (42, 43, 44),
-    pretrain_epochs: int = 5,
-    supervised_epochs: int = 10,
-    finetune_epochs: int = 5,
+    pretrain_epochs: int = 6,
+    supervised_epochs: int = 12,
+    finetune_epochs: int = 6,
     learning_rate: float = 3e-4,
 ) -> dict[str, Any]:
     root = Path(raw_root)
