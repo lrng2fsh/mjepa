@@ -153,8 +153,8 @@
     "allow_real_data": true,
     "approved_spend_usd": 0,
     "max_disk_gb_decimal": 50,
-    "max_pilot_requests": 100,
-    "provider_concurrency": 1
+    "max_pilot_requests": 5000,
+    "provider_concurrency": 5
   },
   "mode": "real_research",
   "model": {

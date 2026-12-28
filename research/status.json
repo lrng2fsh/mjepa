@@ -135,15 +135,20 @@
       ]
     },
     "M07": {
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "approved_gate": "PENDING",
-      "reviewer_decision": "BLOCKED_G0_RIGHTS_PENDING_REVIEW",
+      "reviewer_decision": "REAL_RESTRICTED_DEV_GATE_MET_PENDING_INDEPENDENT_REVIEW",
       "evidence": [
         "templates/HANDOFF.md",
         "research/M07-GATE.md",
         "src/mjepa/research",
+        "research/LOCAL-DATA-FEASIBILITY.md",
         "tests/scientific/test_holdout_guard.py",
-        "tests/scientific/test_paired_cohort.py"
+        "tests/scientific/test_paired_cohort.py",
+        "tests/unit/test_real_research.py",
+        "artifacts/real_research/pilot_report.json",
+        "artifacts/research/walkforward_real.json",
+        "artifacts/research/development_report.json"
       ]
     },
     "M08": {

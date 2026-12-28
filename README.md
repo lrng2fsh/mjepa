@@ -136,8 +136,10 @@ zstd-Parquet partitions and manifests, strict raw-to-canonical synthetic
 adapter with dedup/quarantine, point-in-time as-of selection with quote
 freshness masks and delayed-OI handling, DuckDB SQL audit/coverage reports,
 snapshot manifests, and chronological sample-manifest splits with window purge
-and one-session embargo. All data is synthetic/local; real-data ingestion and
-any rights-dependent path remain blocked until written approval.
+and one-session embargo. The synthetic canonical path remains the default;
+entitlement gates are not enforced on the current research branch, but real-data
+canonical ingestion mapping is not implemented (ADR-002), so the restricted real
+study uses `real_research.py` directly on ignored raw files.
 
 ```bash
 python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 80 --seed 42 --mode signal
@@ -159,7 +161,8 @@ refuses to expose sealed holdout samples while `holdout_unlocked=false`.
 Synthetic fixture generation supports up to 160 sessions for rehearsal; the
 80-session D1 mapping uses chronological indices with one leading embargo
 session for validation/calibration/evaluation. Real-data G0 still requires
-written rights and an independent review.
+independent review plus canonical availability/OHLCV and entitlement upgrades
+noted in ADR-002.
 
 ## M03 — numerical Greeks, masked surfaces and fold-only normalization
 
@@ -184,8 +187,10 @@ Per-day tensors are stored under ignored `data/features/raw/surface-v1/` and
 `data/features/<fold>_synthetic/`; the scaler is fit only on training sessions
 and the manifest records split/scaler/feature hashes, channel coverage,
 price-only denominator and invalid-reason counts. Sealed holdout fold `F` is
-never used for fitting; real-data features/audit are blocked without written
-rights. Synthetic surfaces may be sparse relative to the 25% primary coverage
+never used for fitting; entitlement gates were removed on the current research
+branch, while real-data canonical feature/audit paths still depend on the open
+ADR-002 canonical mapping gaps. Synthetic surfaces may be sparse relative to
+the 25% primary coverage
 threshold; the report explicitly records zero/low primary coverage rather than
 fabricating populated cells.
 
@@ -215,8 +220,9 @@ predictions/manifests and evaluation reports under ignored
 sessions, below the pre-registered 60-session minimum, so the report is
 explicitly `INCONCLUSIVE` with `scientific_pass=false`; no synthetic result is
 presented as scientific validation. Fold `F` remains sealed and blocked.
-Real-data label/baseline/evaluation paths require written rights and are not
-authorized.
+Entitlement gates are removed on the current branch; restricted real-data fold
+evaluation runs through `research real-pilot` on option-derived underlying price
+observations with the ADR-002 caveats recorded in its artifacts.
 
 ## M05 — patch tokenizers and representation research
 
@@ -242,7 +248,8 @@ pytest -q tests/unit/test_patches.py tests/unit/test_codebook.py
 pytest -q
 ```
 
-Real-data tokenizer fit/audit paths require written rights and fail closed.
+Entitlement gates are removed on the current research branch; synthetic fixture
+fit/audit remains the default verified tokenizer path.
 
 ## M06 — JEPA core, same-capacity B3 and audit controls
 
@@ -275,7 +282,7 @@ Artifacts are ignored under `artifacts/<fold>_jepa_synthetic/` and
 `artifacts/<fold>_supervised_synthetic/` (checkpoints, head, train manifest,
 audit report); no real data, cloud, GPU wheel or paid service is used
 (`torch==2.16.0` CPU wheel pinned). Real-data training/audit paths require
-written rights and fail closed.
+entitlement gating, while canonical real-data schema gaps remain documented in ADR-002.
 
 ## M07 — preregistration, trial ledger and synthetic walk-forward rehearsal
 
@@ -287,26 +294,35 @@ cap, exact-common-day paired cohort comparison preserving losing cases,
 Holm/sequential gate helpers, sealed-holdout guards, a synthetic-only
 walk-forward rehearsal report that records missing folds explicitly, and a
 development report that refuses final/sealed scoring while F is locked.
-Because no materialized real G0 pilot exists, synthetic walk-forward reports
-are **BLOCKED** (`SYNTHETIC_REHEARSAL_INCOMPLETE`) and development reports are
-**INCONCLUSIVE**/`NOT_MATERIALIZED` with `scientific_pass=false`; synthetic D1
-evaluation is `INCONCLUSIVE` (19 sessions < 60) and D2/D3 are
-`NOT_MATERIALIZED`, never invented.
+Synthetic walk-forward reports remain **BLOCKED**
+(`SYNTHETIC_REHEARSAL_INCOMPLETE`) and synthetic D1 evaluation is
+`INCONCLUSIVE` (19 sessions < 60); D2/D3 synthetic folds are `NOT_MATERIALIZED`,
+never invented. On `configs/real_research.json`, 374 XNYS sessions
+(2024-01-02..2025-06-30) were collected locally with 2,173 final-pass requests
+(0 failures) under the raised 5,000-request cap. The restricted fold runs
+D1/D2/D3 each meet the 60-evaluation-day minimum (64/60/62 days) and report
+`DEV_GATE_MET_PENDING_REVIEW` with `scientific_pass=false`: H1 quotes/IV
+increment is ~20% in all three folds, H2 Greek increment is not supported, B1
+persistence still beats B2 ridge, and ADR-002 canonical gaps remain. Fold `F`
+remains sealed.
 
 ```bash
 python -m mjepa.cli research preregister --config configs/v1.json --hypothesis H1-H3 --dry-run
 python -m mjepa.cli synthetic generate --config configs/v1.json --sessions 160 --seed 42 --mode signal
 python -m mjepa.cli research walkforward --config configs/v1.json --folds D1,D2,D3 --synthetic
 python -m mjepa.cli research report --config configs/v1.json --stage development
-python -m mjepa.cli research real-pilot --config configs/real_research.json
+python -m mjepa.cli research real-pilot --config configs/real_research.json --folds D1,D2,D3
+python -m mjepa.cli research walkforward --config configs/real_research.json --folds D1,D2,D3
+python -m mjepa.cli research report --config configs/real_research.json --stage development
 pytest -q tests/scientific/test_holdout_guard.py tests/scientific/test_paired_cohort.py
 pytest -q
 ```
 
-Reports/ledger are written under ignored `artifacts/research/`. Real-data
-preregistration execution, walk-forward and final/sealed report paths fail
-closed pending written rights, G0 quality evidence and explicit operator
-approval/unlock. No candidate/champion selection or F lookup occurs.
+Reports/ledger are written under ignored `artifacts/research/` and
+`artifacts/real_research/`. Real restricted walk-forward reads the D1/D2/D3
+fold reports; final/sealed report paths still require explicit operator-approved
+F unlock, and no candidate/champion selection or F lookup occurs.
+`scientific_pass` stays false pending independent review and ADR-002 resolution.
 
 ## M12 — bounded local research registry
 
@@ -314,8 +330,9 @@ M12 adds `src/mjepa/registry.py`: a local SQLite registry with versioned
 migration, hypotheses/runs/artifacts/approvals/events/champion pointer and
 history tables, strict experiment-manifest schema validation, duplicate
 detection, append-only events, no self-approval by model/agent or proposer,
-verified artifact checksums, atomic promotion/rollback, and rights-expiry
-load disabling. CLI adds `registry init`, `registry list` and plan-only
+verified artifact checksums, atomic promotion/rollback, and retained rights-scope
+metadata (entitlement gating is not enforced on the current research branch).
+CLI adds `registry init`, `registry list` and plan-only
 `research queue --dry-run`.
 
 ```bash
@@ -403,8 +420,9 @@ pytest -q
 ```
 
 Replay/report artifacts are under ignored `artifacts/<fold>_economic_synthetic/`.
-Real-data replay/report paths fail closed pending G0/rights, frozen champion
-and explicit review.
+Entitlement gates were removed on the current branch, but real-data economic
+claims still require G0/canonical data evidence, a frozen champion and explicit
+review; no orders are implemented.
 
 ## M14 — guarded mock/paper shadow replay and monitoring
 
@@ -425,10 +443,10 @@ pytest -q tests/integration/test_shadow.py
 pytest -q
 ```
 
-State is under ignored `artifacts/shadow/state.json`. Real-data shadow
-operations and process start remain blocked pending rights/G0, M10/G4
-evidence and explicit operator authorization; mock replay reports 19 synthetic
-sessions (<30) as insufficient for any paper-shadow claim.
+State is under ignored `artifacts/shadow/state.json`. Real-data shadow replay
+and live process start remain unimplemented/GateError-blocked in M14 mock-only
+scope (no orders, process STOPPED); mock replay reports 19 synthetic sessions
+(<30) as insufficient for any paper-shadow claim.
 
 ## M08 — asset profiles, state transitions and historical memory
 
@@ -453,8 +471,9 @@ pytest -q
 ```
 
 Artifacts are under ignored `artifacts/D1_synthetic_profiles/` and
-`artifacts/D1_synthetic_memory/`. Real-data profiles/memory remain blocked;
-G3 predictive/retrieval utility on an authorized new holdout is not claimed.
+`artifacts/D1_synthetic_memory/`. Entitlement gates are removed on the current
+branch, while canonical real-data inputs remain subject to ADR-002; G3
+predictive/retrieval utility on an authorized new holdout is not claimed.
 
 ## M09 — synthetic residual scenario library and pricing checks
 
@@ -502,17 +521,19 @@ pytest -q
 ## ADR-001 — direct ThetaData SDK pilot engineering
 
 `src/mjepa/providers/theta_sdk.py` provides an offline request planner and an
-injected-client adapter for the proposed SPY/QQQ/NVDA options pilot. It calls
-only the SDK quote, first-order Greek, and open-interest methods at a 5-minute
-interval where applicable. The adapter retains the request scope for lineage
-and checks request hash plus request/byte/time quotas before returning raw
-in-memory rows; entitlement gates are not enforced on the current branch.
-Returned rows are **not canonical data** and are not written to disk. No SDK
-dependency is installed or imported by default, and no CLI path can trigger
-live calls. The 20-session, three-asset, three-capability plan would require
-180 requests, exceeding the current 100-request cap; a staged or separately
-approved cap is required. The SDK controls response completion internally, so
-this adapter cannot guarantee a hard in-flight time or memory cutoff. Real
-collection, canonical mapping and G0 remain separate work: the one-day local
-probe is structural only and cannot establish a decision-ready canonical
-dataset (see `research/ADR-002-real-data-canonical-gaps.md`).
+injected-client adapter for the SPY/QQQ/NVDA options pilot. It calls only the
+SDK quote, first-order Greek, and open-interest methods at a 5-minute interval
+where applicable. The adapter retains the request scope for lineage and checks
+request hash plus request/byte/time quotas before returning raw in-memory rows;
+entitlement gates are not enforced on the current branch. Returned rows are
+**not canonical data**. The local collection script
+`scripts/collect_theta_research.py` fetched 374 XNYS sessions for 2024-01-02 to
+2025-06-30 into ignored `data/real_research_raw/` (2,173 final-pass requests,
+0 failures; Greek bid/ask used for quote fields; 4 near-ATM strikes per expiry
+for runtime, `strike_range=2`). The configured request cap was raised by the
+operator to 5,000 with concurrency 5 for this local study. The SDK controls
+response completion internally, so fixed in-flight time/memory cutoffs are not
+guaranteed. Canonical mapping and G0 remain separate work: stock intraday OHLC
+and second-order Greeks are not entitled under the current subscriptions and
+provider publication timestamps are unavailable (see
+`research/ADR-002-real-data-canonical-gaps.md`).

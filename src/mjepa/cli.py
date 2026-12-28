@@ -162,10 +162,11 @@ def build_parser() -> argparse.ArgumentParser:
     rpropose.add_argument("--hypothesis", default="expansion")
     rpropose.add_argument("--dry-run", action="store_true")
     rreal = research_sub.add_parser(
-        "real-pilot", help="restricted local real-data exploratory baseline smoke"
+        "real-pilot", help="restricted local real-data fold evaluation"
     )
     rreal.add_argument("--config", required=True)
     rreal.add_argument("--raw-root", default="data/real_research_raw")
+    rreal.add_argument("--folds", default="D1,D2,D3")
 
     world = subparsers.add_parser("world", help="synthetic residual scenario library")
     world_sub = world.add_subparsers(dest="world_command", required=True)
@@ -669,7 +670,11 @@ def _cmd_research_real_pilot(args: argparse.Namespace) -> int:
 
     config = load_config(Path(args.config))
     _emit_json(
-        run_real_pilot(config, raw_root=str(args.raw_root))
+        run_real_pilot(
+            config,
+            raw_root=str(args.raw_root),
+            folds=str(args.folds),
+        )
     )
     return 0
 

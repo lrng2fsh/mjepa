@@ -75,6 +75,41 @@ def _load_fold_report(
     }
 
 
+def _load_real_fold_report(
+    config: LoadedConfig, fold_id: str
+) -> dict[str, Any]:
+    path = config.artifact_dir / "real_research" / f"{fold_id}_evaluation.json"
+    if not path.is_file():
+        return {
+            "fold": fold_id,
+            "status": "NOT_MATERIALIZED",
+            "reason": "real restricted fold evaluation artifact missing",
+            "scientific_pass": False,
+            "artifact_path": str(path),
+            "artifact_exists": False,
+        }
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "fold": fold_id,
+        "status": str(payload.get("status", "UNKNOWN")),
+        "gate_status": payload.get("gate_status"),
+        "scientific_pass": bool(payload.get("scientific_pass", False)),
+        "sufficient_sample": bool(payload.get("sufficient_sample", False)),
+        "evaluation_day_count": payload.get("evaluation_day_count"),
+        "min_eval_sessions": payload.get("min_eval_sessions"),
+        "row_counts": payload.get("row_counts"),
+        "h1_quotes_iv_increment": payload.get("h1_quotes_iv_increment"),
+        "h2_greek_increment": payload.get("h2_greek_increment"),
+        "full_vs_price_only": payload.get("full_vs_price_only"),
+        "multiple_comparisons": payload.get("multiple_comparisons"),
+        "restricted_data_study": bool(payload.get("restricted_data_study", False)),
+        "report_hash": payload.get("report_hash"),
+        "artifact_path": str(path),
+        "artifact_exists": True,
+        "artifact_sha256": sha256_file(path),
+    }
+
+
 def run_synthetic_walkforward(
     config: LoadedConfig,
     *,
@@ -93,6 +128,87 @@ def run_synthetic_walkforward(
         if fold_id == sealed:
             require_holdout_guard(config, fold_id)
     rights_status = _rights_status(config)
+    if not synthetic:
+        fold_reports = [
+            _load_real_fold_report(config, fold_id) for fold_id in fold_list
+        ]
+        all_materialized = all(item["artifact_exists"] for item in fold_reports)
+        all_sufficient = all(
+            item.get("status") == "EVALUATED" for item in fold_reports
+        )
+        min_positive = int(evaluation.get("min_positive_dev_folds", 2))
+        positive_folds = sum(
+            1
+            for item in fold_reports
+            if bool(
+                (item.get("h1_quotes_iv_increment") or {}).get(
+                    "meets_min_improvement", False
+                )
+            )
+        )
+        dev_gate_met = bool(all_sufficient and positive_folds >= min_positive)
+        if not all_materialized:
+            status, gate_status = "BLOCKED", "REAL_DEV_REHEARSAL_INCOMPLETE"
+        elif not all_sufficient:
+            status, gate_status = "INCONCLUSIVE", "INCONCLUSIVE_INSUFFICIENT_DAYS"
+        elif dev_gate_met:
+            status = "DEV_GATE_MET_PENDING_REVIEW"
+            gate_status = status
+        else:
+            status, gate_status = "DEV_GATE_NOT_MET", "DEV_GATE_NOT_MET"
+        report_descriptor = {
+            "schema_version": "1.0",
+            "stage": "real_restricted_development",
+            "fold_list": fold_list,
+            "fold_reports": fold_reports,
+            "rights_status": rights_status,
+            "config_sha256": config.sha256,
+            "synthetic": False,
+            "restricted_data_study": True,
+            "positive_dev_folds": positive_folds,
+            "min_positive_dev_folds": min_positive,
+            "dev_gate_met": dev_gate_met,
+        }
+        report_hash = canonical_json_sha256(report_descriptor)
+        out_dir = config.artifact_dir / "research"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        report_path = out_dir / "walkforward_real.json"
+        report = {
+            **report_descriptor,
+            "status": status,
+            "gate_status": gate_status,
+            "scientific_pass": False,
+            "real_data_blocked": False,
+            "all_folds_materialized": all_materialized,
+            "all_folds_sufficient": all_sufficient,
+            "report_hash": report_hash,
+            "notes": [
+                "restricted study on option-Greek underlying_price observations, not OHLCV",
+                "no sealed F lookup; F remains locked",
+                "G0/G1/G2 scientific claims require independent review and canonical data gaps",
+                "negative or non-significant dev results are reported honestly",
+            ],
+        }
+        atomic_write_json(report_path, report, canonical=True)
+        trial = record_trial(
+            ledger_path(config),
+            {
+                "stage": "real_restricted_development",
+                "fold_list": fold_list,
+                "config_sha256": config.sha256,
+                "status": status,
+                "report_hash": report_hash,
+                "scientific_pass": False,
+                "rights_status": rights_status,
+                "artifact_path": str(report_path),
+            },
+            trial_cap=int(raw["train"]["core_trial_cap"]),
+        )
+        return {
+            **report,
+            "report_path": str(report_path),
+            "trial_ledger": trial,
+        }
     fold_reports = [_load_fold_report(config, fold_id) for fold_id in fold_list]
     all_materialized = all(item["artifact_exists"] for item in fold_reports)
     all_sufficient = all(

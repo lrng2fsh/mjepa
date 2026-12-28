@@ -22,7 +22,9 @@
   "expires_at": "2026-12-31",
   "storage_locations": [
     "C:\\Work\\Trading\\Data",
-    "C:\\Work\\Trading\\mjepa\\data\\real_pilot_probe"
+    "C:\\Work\\Trading\\mjepa\\data\\real_pilot_probe",
+    "C:\\Work\\Trading\\mjepa\\data\\real_research_raw",
+    "C:\\Work\\Trading\\mjepa\\artifacts\\real_research"
   ],
   "third_parties": [],
   "retention_action": "Use and retain local raw and derived artifacts only while membership is active; recheck membership before the 2026-12-31 review date and stop use on lapse.",
