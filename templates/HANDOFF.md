@@ -59,3 +59,21 @@
   Do not tune on E6; any further JEPA work requires a new architecture question
   and a fresh untouched evaluation window. E5 is preserved separately; F
   untouched; no G0/G1/G2 claim.
+
+## ADR-002 timing audit (2026-12-29)
+
+- Added read-only `src/mjepa/data/theta_timing_audit.py` with synthetic unit
+  coverage. It verifies the raw manifest hashes, audits every OI file and the
+  first Greek session in each available month, and emits counts only.
+- On the current 622-session local manifest, 1,866 OI files hold 515,238 rows;
+  all are stamped 06:30 ET, on their session date and before market open.
+  The 90 sampled Greek files hold 1,712,404 rows: all
+  `underlying_timestamp` values equal the Greek timestamp, and none have an
+  explicit availability column. See `research/ADR-002-real-data-canonical-gaps.md`.
+- Local shared `catalog.duckdb` has no `md_bars` rows or SPY/QQQ/NVDA
+  instrument entries. No ETF OHLCV or Greek publication-lag source was found.
+  Canonical V1 G0 remains blocked; the timing audit cannot promote E5/E6.
+- The E6 result document now records a post-run arithmetic correction: actual
+  model input was 21 numeric features plus 3 asset indicators (24 dimensions),
+  not the 18+3 stated in the frozen protocol. The protocol, code and scores
+  are unchanged.

@@ -1,7 +1,61 @@
 # ADR-002 — real ETF canonical data gaps (PROPOSED)
 
 Status: **PROPOSED / BLOCKED for canonical V1; restricted option-derived study executed**.
-Date: 2026-12-28.
+Date: 2026-12-28; updated 2026-12-29.
+
+## Current decision evidence (2026-12-29)
+
+The local restricted ETF archive now has **622 XNYS sessions** through
+2026-12-28, with no sessions from sealed F. The E5 v2 option-feature test
+failed its frozen calibration criterion; the separate E6 small-GRU JEPA test
+lost to matched supervised B3 and collapsed on all three seeds. See
+`research/PROSPECTIVE-V2-E5.md` and `research/JEPA-SERIOUS-TEST-RESULT.md`.
+Stop tuning those implementations on E5/E6. These results do not validate or
+invalidate the canonical V1 surface-patch JEPA, because the required source
+semantics and OHLCV inputs remain unresolved.
+
+A read-only audit (`python -m mjepa.data.theta_timing_audit --raw-root
+data/real_research_raw`) verified hashes and timing structure across all
+1,866 local OI files and a reproducible 90-file monthly Greek sample. The
+ignored audit artifact is `artifacts/real_research/theta_timing_audit.json`;
+its file SHA-256 is
+`e561fc75f4f09ed1db5fbf67a614a9c66ee3c7bd3c6104cc21609158c6a5d4b1`;
+raw-manifest SHA-256 is
+`7f8d7f64d0986736e203dfec08170aa59911a2082dcd3cf3c54944f148725f7d`.
+
+- **OI:** 515,238/515,238 rows are stamped 06:30 ET on their local session
+  date; none are after market open. ThetaData documents OI as prior-day
+  interest normally reported by OPRA around 06:30 ET. This supports the
+  current pre-open OI filter, subject to a conservative receipt-lag policy.
+- **Greek and underlying observations:** all 1,712,404 rows in the monthly
+  sample have equal Greek and `underlying_timestamp`; none are invalid or
+  future relative to the Greek timestamp. None of the 90 sampled files has
+  an explicit publication or `available_ts` column. Equality on the 5-minute
+  grid does **not** establish historical provider availability or underlying
+  quote freshness.
+- **Bars:** the connected local `catalog.duckdb` has zero `md_bars` rows and
+  no SPY/QQQ/NVDA `md_instruments` entries. It does not supply the missing
+  ETF OHLCV. Existing SPY/QQQ backtest CSVs contain daily close/adjusted
+  values, not intraday OHLCV. ThetaData's stock OHLC endpoint documents
+  open-time bar stamps;
+  a 5-minute bar can only be treated as closed after its 5-minute interval,
+  plus any receipt lag. Observed stock endpoint access remains denied.
+- **Greek fields:** first-order rows lack gamma. The documented second-order
+  endpoint supplies gamma but requires the Pro option tier, and no local
+  second-order response was collected. Rate and dividend yield are calculation
+  parameters, not response columns in either endpoint; a canonical adapter
+  would have to record their effective inputs and conventions separately.
+
+The audit is structural evidence only (`canonical_decision_eligible=false`).
+There is still no defensible `available_ts` mapping for historical option
+Greeks and no source of ETF intraday OHLCV in the approved local dataset.
+Canonical V1 G0 remains **BLOCKED**. No subscription purchase or model retune
+follows from this finding.
+
+Official endpoint references: [first-order Greeks](https://www.thetadata.net/docs/operations/option_history_greeks_first_order.html),
+[second-order Greeks](https://www.thetadata.net/docs/operations/option_history_greeks_second_order.html),
+[open interest](https://thetadata.net/docs/operations/option_history_open_interest.html),
+[stock OHLC](https://thetadata.net/docs/operations/stock_history_ohlc.html).
 
 ## Update 2026-12-28
 
@@ -38,7 +92,8 @@ decision-ready canonical V1 dataset:
    `underlying_price` and `underlying_timestamp` form a price observation,
    not a verified OHLCV bar. The V1 labels and price/volume comparator require
    valid underlying bars.
-4. Only one ETF session is present; G0 needs a measured multi-session pilot.
+4. The original probe had one ETF session. Subsequent restricted collection
+   expanded to 622 sessions, but did not resolve availability or OHLCV.
 
 ## Decision needed before a scientific pilot
 

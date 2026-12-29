@@ -67,3 +67,13 @@ fail. It does establish that this pre-registered restricted sequence JEPA
 implementation is **NOT_SUPPORTED** and must not be promoted or tuned on E6.
 Any further JEPA work requires a new architecture question and a fresh
 untouched evaluation window; E5/E6 are now used development evidence.
+
+## Post-run documentation correction (2026-12-29)
+
+The frozen protocol describes 18 numeric features and 21 total input
+dimensions. That count was an arithmetic error: the committed `FEATURE_NAMES`
+contains 21 numeric features (8 price, 6 IV, 4 quote/OI, 3 Greek), and the
+sequence builder appends 3 asset indicators, for 24 actual input dimensions.
+The model constructs its input size from the sequence tensor at runtime; the
+E6 run used the 24-dimensional tensor. This correction changes no data,
+weights, criterion, score or frozen protocol hash.

@@ -548,3 +548,16 @@ guaranteed. Canonical mapping and G0 remain separate work: stock intraday OHLC
 and second-order Greeks are not entitled under the current subscriptions and
 provider publication timestamps are unavailable (see
 `research/ADR-002-real-data-canonical-gaps.md`).
+
+The later local archive contains 622 ETF sessions through 2026-12-28. A
+read-only timing audit can be reproduced with:
+
+```powershell
+python -m mjepa.data.theta_timing_audit --raw-root data/real_research_raw
+```
+
+It verifies all OI file hashes and a monthly Greek sample, reporting counts
+without market records. The audit finds pre-open 06:30 ET OI stamps but no
+explicit Greek publication/availability column or local ETF OHLCV. These
+structural observations do not establish canonical G0; see ADR-002 and the
+negative E5/E6 study records.
